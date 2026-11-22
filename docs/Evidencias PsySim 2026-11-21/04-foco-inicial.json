@@ -1,0 +1,26 @@
+{
+  "3d": {
+    "focoAlCerrarCodigo": true,
+    "focoAlGuardarAnotacion": true,
+    "focoAlCancelarPublicacion": true,
+    "focoAlCerrarComentario": false,
+    "focoAlCerrarComentarioTrasEspera": false,
+    "elementoConFocoAlCerrarComentario": {
+      "etiqueta": "BODY",
+      "rol": null,
+      "nombre": null
+    }
+  },
+  "texto": {
+    "focoAlCerrarCodigo": true,
+    "focoAlGuardarAnotacion": true,
+    "focoAlCancelarPublicacion": true,
+    "focoAlCerrarComentario": false,
+    "focoAlCerrarComentarioTrasEspera": false,
+    "elementoConFocoAlCerrarComentario": {
+      "etiqueta": "BODY",
+      "rol": null,
+      "nombre": null
+    }
+  }
+}
