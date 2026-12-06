@@ -148,8 +148,9 @@ del paciente, sus síntomas, su actitud, cuándo se abre y cuándo se cierra, el
 que guarda y su frase de apertura. Antes de guardar puedes probar al paciente con una conversación
 de ensayo. También puedes partir de un caso del catálogo y guardarlo con «Guardar como mi caso».
 
-Todos los pacientes siguen reglas fijas que no se pueden quitar: no describen métodos de
-autolesión, no dan diagnósticos y no recomiendan medicamentos.
+Todos los pacientes reciben reglas de seguridad que no se pueden quitar: no describir métodos de
+autolesión, no dar diagnósticos y no recomendar medicamentos. Aun así, la IA puede equivocarse:
+revisa la conversación e informa cualquier respuesta inadecuada.
 
 ### 3.5 Revisar y publicar la retroalimentación
 

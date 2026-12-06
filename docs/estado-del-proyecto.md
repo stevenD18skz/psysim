@@ -1,17 +1,64 @@
-# Estado del proyecto y cómo retomarlo (20 de noviembre de 2026)
+# Estado del proyecto y cómo retomarlo (1 de diciembre de 2026)
 
 Documento de relevo: lo que se hizo, dónde está cada cosa y lo que sigue. Sirve para retomar el
 trabajo en un chat nuevo o con otra persona sin releer toda la conversación.
+
+## Para retomar rápido (sesión del 22 de noviembre al 1 de diciembre)
+
+**Entregado:** el documento de avance para la continuación de Trabajo de Grado I 2027-1 (carta en
+el Escritorio, `Carta_Continuacion_TG1_2027-1.pdf`, firmada el 25 de noviembre: objetivos al 100,
+100 y 60 %). El PDF subido es
+`Escritorio/TG-BrayanStevenNarvaez-PlataformaWeb3D-Psicologia-Avance-2026-11.pdf`, una copia de
+`docs/doc_grado/pdf/principal.pdf` del 30 de noviembre: 171 páginas, portada con «Versión de
+avance» y 13 marcas rojas, todas de contenido que la carta declara pendiente.
+
+**Sin commit** (el autor pidió no hacer commit hasta que lo diga). En `develop`, sobre `e6127d9`
+(que tampoco tiene push):
+
+- Código, con `pnpm typecheck`, lint, formato y 2218 pruebas unitarias en verde:
+  `src/lib/ia/reglas.ts` (`REGLAS_DE_SEGURIDAD`, `TEXTO_REGLAS_DE_SEGURIDAD`),
+  `src/lib/orquestador/mapeo.ts` (las reglas de seguridad al final del `context`;
+  `VERSION_MAPEO` 5), `src/components/simulacion/instrucciones-caso.tsx` (nombra al orquestador y
+  a Gemini) y sus pruebas (`reglas.test.ts`, `mapeo.test.ts`, `sincronizar.test.ts`).
+- Documentos: este archivo, `docs/manual-de-uso.md` y `docs/orquestador.md`.
+- Commit sugerido en una rama `fix/reglas-orquestador` desde `develop`:
+  `fix(orquestador): el paciente del orquestador recibe las reglas de seguridad`.
+- `docs/doc_grado/` no está en git: el LaTeX, las figuras y el PDF solo existen en este equipo.
+
+**Lo siguiente, en orden:**
+
+1. Commit y push cuando el autor lo autorice; desplegar y probar con el orquestador real que el
+   paciente no describe métodos de autolesión ni diagnostica (RNF-06.4). Si pasa, RF-03.2 deja de
+   ser «No cumple» en la Tabla D de verificación.
+2. Mandar el PDF de avance a los directores: tiene cambios del 22 al 30 de noviembre que no han
+   visto, y su capítulo 5 es más crítico que la carta (15 requerimientos sin cumplir).
+3. Respaldar `docs/doc_grado/` (Drive u otra copia).
+4. Decidir con los directores qué hacer con los 15 incumplimientos (corregir o cambiar el
+   requerimiento de forma declarada; nunca reescribir el criterio para que cumpla).
+5. Congelar la versión, repetir E2E y rendimiento sobre ella y hacer la evaluación con usuarios
+   (cronograma de la carta: semanas 1 a 4 de 2027-1).
+6. Las marcas `\pendiente{}` del autor (lista en «Documento de grado», al final).
+
+**Cómo se trabaja el documento:** `docs/doc_grado/latex/compilar.ps1` compila (3 a 6 min) y deja el
+PDF en `docs/doc_grado/pdf/`. MiKTeX trae `pdftoppm` y `pdftotext` para revisar páginas. Los
+diagramas se regeneran desde `latex/fuentes-diagramas/final-*.mmd` con mermaid-cli 11.17.0
+(`PUPPETEER_SKIP_DOWNLOAD=1 npm i --ignore-scripts @mermaid-js/mermaid-cli@11.17.0` en una carpeta
+aparte; `mmdc -t neutral -b white -s 3` con el Chrome del sistema en `puppeteer.json` y
+`{"theme":"neutral","themeVariables":{"fontFamily":"Arial"}}` como configuración; componentes y
+despliegue usan `layout: elk`). Las seis figuras de arquitectura se regeneraron el 30 de
+noviembre; las PNG anteriores no tienen copia.
 
 ## Dónde está todo
 
 - **`main`** (producción) está en `0f861b2`: la PR #31 (18 de noviembre) integró las correcciones
   de la auditoría de Fable, el orquestador de NPC, el cierre del orquestador y el tiempo de
   consulta; la PR #32, el contexto del caso sin etiquetas de emoción.
-- **`develop`** (staging) va 16 commits por delante de `main` con el trabajo de interfaz del 18 y
-  19 de noviembre: avatares de cuenta, portada pública y guía `/manual`, inicio del Administrador,
-  configurador de prácticas, Revisiones, fichas de estudiantes, casos y Administrador, recorridos
-  guiados y pistas contextuales para el docente. Falta la PR de `develop` a `main`.
+- **`develop`** (staging) va 39 commits por delante de `main` (a 22 de noviembre): el trabajo de
+  interfaz del 18 y 19 de noviembre (avatares de cuenta, portada pública y guía `/manual`, inicio
+  del Administrador, configurador de prácticas, Revisiones, fichas, casos, recorridos guiados y
+  pistas para el docente), las correcciones de la auditoría de Codex, las de accesibilidad del 21
+  de noviembre y el manual en diálogo con las pistas de la primera práctica. Falta la PR de
+  `develop` a `main`.
 - **`main` está protegida** desde el 5 de noviembre: solo entra por PR y con el check «Lint,
   tipos, formato y pruebas» en verde; sin push forzado ni borrado.
 - **Documento de grado:** `docs/doc_grado/` (LaTeX e instrumentos de evaluación) queda fuera de git a
@@ -27,9 +74,17 @@ trabajo en un chat nuevo o con otra persona sin releer toda la conversación.
   ([`docs/observabilidad.md`](observabilidad.md)), acceso con Google configurado
   ([`docs/simulacion-a-distancia.md`](simulacion-a-distancia.md)) y orquestador de NPC
   ([`docs/orquestador.md`](orquestador.md)).
-- **Auditoría de Codex en curso** (19 de noviembre): por pasadas, con el prompt de
-  [`docs/prompt-auditoria-codex.md`](prompt-auditoria-codex.md); el informe se escribe en
-  `docs/auditoria-codex.md`.
+- **Auditoría de Codex terminada** (19 al 21 de noviembre): cinco pasadas con el prompt de
+  [`docs/prompt-auditoria-codex.md`](prompt-auditoria-codex.md). Dejó 28 hallazgos (ninguno
+  crítico, 5 altos, 10 medios y 13 bajos) y su seguimiento de correcciones en
+  [`docs/auditoria-codex.md`](auditoria-codex.md). Siguen abiertos la identidad y las condiciones
+  de conservación del proveedor del orquestador y su inclusión en el consentimiento del estudio.
+- **Auditoría de accesibilidad del 21 de noviembre** (caso E-01, 3D y modo texto, cuentas
+  ficticias): Lighthouse 24 de 24 estados en 100 y axe sin infracciones automáticas, tras corregir
+  cuatro problemas (commit `a74f5f5`); 2212 pruebas unitarias. La evidencia (informes originales,
+  transcripción de NVDA y figuras) está en `docs/Evidencias PsySim 2026-11-21/` y su informe en
+  [`docs/PsySim - Evidencia de auditoría de accesibilidad - 2026-11-21.md`](<PsySim - Evidencia de auditoría de accesibilidad - 2026-11-21.md>).
+  La evidencia va en el commit `e6127d9` de `develop`, sin push todavía.
 
 ## Orquestador de NPC y tiempo de consulta (en `main` desde el 18 de noviembre)
 
@@ -114,12 +169,19 @@ Ordenado por lo que más bloquea la entrega. La historia de Taiga va entre paré
 
 ### 1. Bloquea el grado
 
+0. **Reglas de seguridad con el orquestador (RF-03.2):** hasta el 30 de noviembre el orquestador
+   recibía el caso sin las reglas fijas, entre ellas la de no describir métodos de autolesión.
+   Corregido sin commit: `REGLAS_DE_SEGURIDAD` va al final del contexto (`VERSION_MAPEO` 5, así
+   que los casos se resincronizan en la siguiente práctica). Falta desplegarlo y probar con el
+   servicio real intervenciones que pidan métodos o diagnósticos antes de cualquier sesión con
+   estudiantes.
 1. **Evaluación con usuarios:** cuestionarios en Google Forms, sesiones por videollamada,
-   evidencia en Drive y análisis (`docs/doc_grado/evaluacion/`). Cinco de las 15 marcas
+   evidencia en Drive y análisis (`docs/doc_grado/evaluacion/`). Cuatro de las 13 marcas
    `\pendiente{}` dependen de ella.
 2. **Antes de la primera sesión:** completar en el consentimiento (Anexo J y
-   `evaluacion/01-consentimiento-informado.md`) el correo del director y el contacto del Servicio
-   de Psicología.
+   `evaluacion/01-consentimiento-informado.md`) el contacto del Servicio de Psicología y el
+   proveedor de IA del orquestador con su plazo de conservación. El director ya está (Javier
+   Mauricio Reyes Vera, según la carta firmada).
 3. **Las demás marcas `\pendiente{}`**, todas decisiones del autor (lista en «Documento de
    grado»). El documento ya compila sin errores en local.
 
@@ -134,9 +196,11 @@ de Codex y se corrijan sus hallazgos.
 5. **Acceso del jurado y E2E en producción (HU-29 · T03 y T04):** crear sus cuentas y correr
    `pnpm test:e2e` con `PLAYWRIGHT_BASE_URL` del despliegue y `--workers=1`.
 6. **Conversar con los 12 pacientes** desde `/laboratorio/npc`, incluido E-07 (HU-24 y HU-49).
-7. **Validación de accesibilidad** con Lighthouse, axe DevTools, NVDA y teclado, desde la
-   asignación hasta la lectura de la retroalimentación (HU-25 · T07). Registrar la evidencia para
-   los requisitos de verificación manual del Anexo I. [Pasos de la auditoría](auditoria-codex.md#validación-de-accesibilidad-con-lighthouse-axe-devtools-nvda-y-teclado)
+7. **Validación de accesibilidad** (HU-25 · T07): hecha el 21 de noviembre para el caso E-01
+   (Lighthouse, axe-core, axe DevTools, teclado y NVDA) y llevada al capítulo 5 y al Anexo I del
+   documento. Falta extenderla a los demás casos y a las páginas públicas, los criterios RA-04
+   (destellos, movimiento reducido, audio y anuncios de carga) y repetir NVDA tras las
+   correcciones. [Pasos de la auditoría](auditoria-codex.md#validación-de-accesibilidad-con-lighthouse-axe-devtools-nvda-y-teclado)
 8. **Figma:** compartir con «Cualquiera con el enlace · puede ver» (HU-51 · T06).
 
 ### 3. Corto
@@ -199,27 +263,56 @@ del anexo se ajustó). Respaldo previo en el scratchpad de esa sesión.
 
 **20 de noviembre:** el capítulo 4 nombra el orquestador de NPC (cuatro sistemas externos, contenedores, despliegue y selección del proveedor), y los diagramas de contexto y de contenedores se regeneraron con Mermaid (`latex/fuentes-diagramas/final-contexto.mmd` es nuevo). «La simulación» describe el tiempo de consulta, la hoja de remisión, las notas y el modo sin controles; el párrafo de Figma, la versión 2.0. Las figuras de la bandeja, la revisión, las instrucciones, la conversación y el celular son capturas nuevas. Respaldo previo en el scratchpad de esa sesión (`respaldo-latex-2026-11-20`).
 
-Quedan 16 marcas `\pendiente{}` (en el PDF salen en rojo como «[PENDIENTE: …]»), todas del autor:
+**22 al 30 de noviembre (revisión completa, con Codex como revisor):** el PDF tiene 171 páginas y
+compila sin errores, referencias ni citas sin resolver ni desbordes (MiKTeX 25.12 con Poppler en
+este equipo; `compilar.ps1` cuenta aparte los avisos de `longtable` 4.24, que no rompen el diseño
+en la revisión visual). El cuerpo va de la página 1 a la 55 (referencias en la 52) y los anexos
+empiezan en la 56: la profesora fijó **máximo 80 páginas**; falta confirmar que los anexos no
+cuentan.
 
-- Portada: mes y día. Resumen: resultado principal de la evaluación con usuarios.
-  Agradecimientos.
-- Cap. 1: si los directores exigen un manual aparte; otras herramientas de IA usadas (Claude
-  Design ya está declarado; faltan las que solo conoce el autor, como asistentes para la revisión
-  bibliográfica).
-- Cap. 3: confirmar la pantalla de T-01 a T-12 (resultados de 100 FPS con un monitor de 75 Hz;
-  el Anexo B decía 120 Hz y se quitó).
-- Anexo C, tabla de T-08: confirmar con los registros las latencias de Babylon.js con 4 o más
-  agentes (venían con punto de miles ambiguo; el pico de 64 se leyó como 43 130 ms).
-- Cap. 4: revisar la sección con el profesor Fabián Valencia.
-- Cap. 5: verificación manual (Anexo I), Lighthouse y NVDA, resultados y discusión de la
-  evaluación con usuarios. Cap. 6: conclusión sobre usabilidad y satisfacción.
-- Anexo J (consentimiento): correo del director y contacto del Servicio de Psicología.
-- Cap. 4: la cita del trabajo de Juan José Moreno sobre el orquestador de NPC (nueva, 20 de
-  noviembre).
+- **Verificación de requerimientos** contra el texto y la métrica del Anexo D: de 89, **30
+  cumplen, 33 parciales, 15 no cumplen y 11 pendientes**. Siete incumplimientos vienen del cambio
+  al orquestador (RF-03.1 a 03.4, 03.6, 03.7 y RNF-02.3); los demás son RF-01.4, RF-01.5,
+  RNF-01.4, RNF-02.1, RNF-02.5, RNF-05.4, RA-01.4 y RA-03.3. Una versión intermedia dio 50/22/6/11
+  porque se habían reescrito RF-03.3, RNF-02.3 y RNF-02.5 después de ver los resultados; se
+  restauraron con su texto original.
+- **Capítulo 5** reescrito: cuatro auditorías asistidas por IA, dos cortes (3 y 21 de noviembre),
+  criterio de accesibilidad original con las desviaciones del protocolo declaradas, sin sección de
+  trazabilidad (la profesora la marcó como fuera de lugar).
+- **Capítulos 1 a 4, resumen y conclusiones:** orquestador, doce personajes, reglas de seguridad
+  para los dos proveedores desde el 30 de noviembre (RF-03.2 sigue «No cumple» en el corte del 21
+  hasta verificarlo), datos personales en el Anexo E. **Anexo C:** T-02 decía lo contrario de los datos en la
+  carga con un millón de instancias; corregidos T-01, T-06 a T-11 y la descripción de OGL. Tres
+  tablas de sombras tienen filas idénticas marcadas para revisar contra los registros.
+- **Seis figuras regeneradas** el 30 de noviembre (componentes, flujo de datos, entidad-relación,
+  despliegue, estados del paciente y flujo de usuario), con fuentes nuevas en
+  `latex/fuentes-diagramas/`.
+- **Portada:** director Javier Mauricio Reyes Vera; codirectores Paola Johanna Rodríguez Carrillo
+  y Fabián Stiven Valencia Córdoba, como en la carta firmada (antes estaban invertidos). Fecha
+  «noviembre de 2026» y nota de versión de avance; los agradecimientos están comentados en
+  `principal.tex` y el resumen dice que la evaluación con usuarios se hará en 2027-1.
+- Respaldos de las fuentes en `%TEMP%\respaldo-doc-grado-2026-11-22*`; evidencia de la verificación
+  del 22 en `docs/doc_grado/evaluacion/evidencia-2026-11-22/`.
 
-Las tablas 68 y 71 tienen unos 30 requisitos en «Pendiente: verificación manual» que se cierran
-con la pasada del Anexo I. **Lo que más bloquea es la evaluación con usuarios** (cinco marcas
-dependen de ella). El documento no está en git; su único respaldo es OneDrive.
+Quedan 13 marcas `\pendiente{}` (en el PDF salen en rojo como «[PENDIENTE: …]»), todas del autor
+o ligadas a la evaluación con usuarios. Para la versión final también: fecha exacta de la portada,
+quitar su nota de avance, agradecimientos y el resultado principal en el resumen.
+
+- Cap. 4: la cita del trabajo de Juan José Moreno sobre el orquestador de NPC (falta título,
+  fecha, tipo de obra, institución y enlace; no hay entrada en `referencias.bib`).
+- Cap. 5: repetir E2E, cobertura y rendimiento sobre la versión que se congele; completar la
+  verificación manual pendiente (Anexo I); cómo se invita a los participantes; si la Facultad
+  exige el aval de su comité de ética; resultados y discusión de la evaluación con usuarios.
+- Cap. 6: conclusión sobre usabilidad y satisfacción.
+- Anexo J (consentimiento): contacto del Servicio de Psicología y la
+  identidad del proveedor de IA del orquestador con su plazo de conservación.
+- Anexo C: revisar en los registros originales las filas repetidas y la de 13,10 ms de las Tablas C7 a C9.
+- Ya no hay marcas en el capítulo 1 ni en el Anexo B.
+
+Las Tablas D de verificación tienen 11 filas pendientes y 33 parciales que se cierran con la pasada
+del Anexo I sobre la versión congelada. **Lo que más bloquea es verificar RF-03.2 con el servicio
+real y después la evaluación con usuarios.** `docs/doc_grado/` no está en git (está en `.gitignore`) y en este equipo no hay copia
+en OneDrive: hay que respaldarlo.
 
 ## Revisión del 7 de noviembre (en producción desde el 8 de noviembre)
 

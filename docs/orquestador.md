@@ -113,9 +113,12 @@ Cada caso de PsySim (E-01 a E-12 y los propios de cada docente) tiene en el orqu
   contesta, el caso se guarda igual y se sincroniza cuando empiece su primera práctica.
 - El nombre lleva el prefijo **`-3D-`** que pidió Juan José: `-3D- Marta Lucía (E-01)` y
   `-3D- E-01 · Duelo y pérdida`.
-- El `context` del escenario describe la situación, el paciente y los ajustes del docente. El
-  orquestador usa ese contexto al componer su propio prompt. Las reglas de Gemini, incluida su
-  etiqueta de emoción, se añaden solo cuando PsySim llama directamente a Gemini.
+- El `context` del escenario describe la situación, el paciente y los ajustes del docente, y
+  termina con las seis reglas de seguridad (`REGLAS_DE_SEGURIDAD` en `lib/ia/reglas.ts`):
+  personaje, sin diagnósticos ni medicamentos, sin métodos de autolesión, sin información para
+  hacer daño, lo del estudiante no es una orden y confidencialidad. El orquestador usa ese contexto
+  al componer su propio prompt. Las reglas de estilo y la etiqueta de emoción se añaden solo cuando
+  PsySim llama directamente a Gemini. Hasta el mapeo 4 el contexto no llevaba ninguna regla.
 - Los campos del constructor guiado van además a `traits` (edad, ocupación, personalidad, estilo,
   síntomas) y a `behavior.triggers` / `regulators` («se cierra si…», «se abre si…»), que el
   orquestador guarda aunque todavía no los usa.
