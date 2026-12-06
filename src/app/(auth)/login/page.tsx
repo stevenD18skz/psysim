@@ -8,7 +8,7 @@ import { SaltarContenido } from '@/components/layout/saltar-contenido';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { obtenerSesionUsuario } from '@/lib/auth/dal';
 import { ERRORES_GOOGLE, esErrorGoogle, PARAM_ERROR_LOGIN } from '@/lib/auth/google';
-import { PARAM_SIGUIENTE, rutaSiguienteSegura } from '@/lib/auth/routes';
+import { PARAM_SIGUIENTE, rutaSiguienteSegura, rutaTrasEntrar } from '@/lib/auth/routes';
 
 import { BotonGoogle } from './boton-google';
 import { LoginForm } from './login-form';
@@ -58,7 +58,13 @@ export default async function LoginPage({ searchParams }: PageProps<'/login'>) {
   // Con una sesión activa no hace falta el formulario (HU-02 · T04).
   const sesion = await obtenerSesionUsuario();
   if (sesion.estado === 'autorizado') {
-    redirect(rutaSiguienteSegura(siguiente, sesion.perfil.rol));
+    // Al docente que aún no escribió el código de su aplicación le falta ese paso.
+    const { perfil, verificacionPendiente } = sesion;
+    redirect(
+      verificacionPendiente
+        ? rutaTrasEntrar(siguiente, perfil.rol)
+        : rutaSiguienteSegura(siguiente, perfil.rol)
+    );
   }
 
   return (

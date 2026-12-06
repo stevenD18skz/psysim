@@ -8,6 +8,8 @@ import {
   iniciarSesionComoDocente,
   MOTIVO_SIN_ADMIN,
 } from './helpers';
+import { codigoTotpVigente } from '../test/totp';
+
 import { clienteAdmin } from './flujos';
 
 /** Panel del Administrador: gestión de las cuentas de los docentes (/admin). */
@@ -75,10 +77,18 @@ test.describe('Administrador', () => {
     await creada.getByRole('button', { name: 'Listo' }).click();
     await expect(page.getByRole('link', { name: nombre })).toBeVisible();
 
-    // El docente entra con la contraseña temporal y el panel no le abre nada hasta que la cambie.
+    // El docente entra con la contraseña temporal. Primero configura su aplicación de
+    // autenticación (la clave que se escribe a mano reemplaza al QR) y después cambia la contraseña.
     const contexto = await browser.newContext();
     const docente = await contexto.newPage();
     await iniciarSesion(docente, correo, contrasena);
+    await expect(docente).toHaveURL(/\/verificacion/);
+    await docente.goto('/estudiantes');
+    await expect(docente).toHaveURL(/\/verificacion$/);
+    await docente.getByRole('button', { name: 'Configurar mi aplicación' }).click();
+    const clave = (await docente.getByLabel('Clave de la aplicación').textContent()) ?? '';
+    await docente.getByLabel('Código de 6 números').fill(await codigoTotpVigente(clave));
+    await docente.getByRole('button', { name: 'Confirmar y entrar' }).click();
     await expect(docente).toHaveURL(/\/contrasena$/);
     await expect(
       docente.getByRole('heading', { name: 'Cambia tu contraseña temporal' })

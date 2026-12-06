@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { PATRON_CODIGO_ACCESO } from '@/lib/asignaciones/codigo';
+import { type EntradaDeAcceso } from '@/lib/auth/metodo-acceso';
 
 /*
  * Modo presencial: el docente asigna la práctica en su computador y se lo entrega al estudiante,
@@ -26,6 +27,14 @@ export const DURACION_ENTREGA_S = 4 * 60 * 60;
 
 export const RUTA_ENTREGA = '/entrega';
 export const RUTA_FIN_ENTREGA = '/entrega/fin';
+
+/**
+ * Dirección que el docente abre en una ventana privada para el estudiante: marca esa ventana como
+ * compartida y sigue al código (`src/app/equipo/[codigo]/route.ts`).
+ */
+export function rutaEquipo(codigo: string) {
+  return `/equipo/${codigo}` as const;
+}
 
 /** Parámetro de /entrega: alguien intentó entrar con una cuenta que no es de estudiante. */
 export const PARAM_CUENTA_RECHAZADA = 'cuenta-rechazada';
@@ -69,17 +78,33 @@ export function usaGoogle(appMetadata: Record<string, unknown> | undefined): boo
   return appMetadata.provider === 'google' || proveedores.includes('google');
 }
 
-/**
- * ¿Tiene la cuenta una contraseña en PsySim? Quien entrega su equipo la necesita: durante la
- * entrega su cuenta no entra con Google, y la contraseña es con lo que recupera el equipo.
- */
-export function tieneContrasena(appMetadata: Record<string, unknown> | undefined): boolean {
-  if (!appMetadata) return false;
-  const proveedores = Array.isArray(appMetadata.providers) ? appMetadata.providers : [];
-  return appMetadata.provider === 'email' || proveedores.includes('email');
-}
-
 /** Primer nombre, para dirigirse al estudiante en la pantalla de entrega. */
 export function primerNombre(nombre: string): string {
   return nombre.trim().split(/\s+/)[0] ?? nombre;
+}
+
+/** ¿Sigue vigente la entrega? */
+export function entregaVigente(entregaHasta: string | null, ahora: number = Date.now()): boolean {
+  if (!entregaHasta) return false;
+  const hasta = Date.parse(entregaHasta);
+  return Number.isFinite(hasta) && hasta > ahora;
+}
+
+/**
+ * ¿La sesión se abrió con Google después de entregar el equipo? Esas son las que no valen. Una
+ * sesión de Google anterior a la entrega (la del teléfono del docente, por ejemplo) sigue
+ * sirviendo, igual que cualquier sesión abierta con contraseña. Si el token no dice cuándo se usó
+ * Google, se toma como posterior: el docente siempre puede entrar con su contraseña.
+ */
+export function googleDuranteLaEntrega(
+  entregaHasta: string | null,
+  entradas: readonly EntradaDeAcceso[],
+  ahora: number = Date.now()
+): boolean {
+  if (!entregaHasta || !entregaVigente(entregaHasta, ahora)) return false;
+  // Supabase expresa el momento de acceso en segundos enteros.
+  const desde = Math.floor(Date.parse(entregaHasta) / 1000) - DURACION_ENTREGA_S;
+  return entradas.some(
+    ({ metodo, momento }) => metodo === 'oauth' && (momento === null || momento >= desde)
+  );
 }

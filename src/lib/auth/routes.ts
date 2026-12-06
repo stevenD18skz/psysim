@@ -35,6 +35,12 @@ export const RUTA_ACCESO_DENEGADO = '/acceso-denegado' satisfies Route;
  * hasta que la cambie, el panel no le abre nada más.
  */
 export const RUTA_CAMBIAR_CONTRASENA = '/contrasena' satisfies Route;
+/**
+ * Segundo factor del docente y del Administrador: ahí configura su aplicación de autenticación la
+ * primera vez y, después, escribe su código cada vez que entra. Es pública para el proxy (como
+ * /login): la página decide con la DAL, porque una sesión sin el código aún no abre el panel.
+ */
+export const RUTA_VERIFICACION = '/verificacion' satisfies Route;
 
 /** Ruta de inicio de cada rol: a donde llega tras iniciar sesión. */
 export const RUTA_INICIO: Record<RolUsuario, Route> = {
@@ -122,4 +128,14 @@ export function rutaSiguienteSegura(
   }
 
   return `${url.pathname}${url.search}` as Route;
+}
+
+/**
+ * A dónde ir justo después de la contraseña o de Google. El docente y el Administrador pasan antes
+ * por el código de su aplicación (/verificacion), que después los lleva a la ruta segura.
+ */
+export function rutaTrasEntrar(siguiente: string | null | undefined, rol: RolUsuario): Route {
+  const destino = rutaSiguienteSegura(siguiente, rol);
+  if (!ROLES_DOCENTE.includes(rol)) return destino;
+  return `${RUTA_VERIFICACION}?${PARAM_SIGUIENTE}=${encodeURIComponent(destino)}` as Route;
 }

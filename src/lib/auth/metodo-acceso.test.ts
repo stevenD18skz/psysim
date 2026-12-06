@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { esCuentaDePrueba, metodosDeAcceso } from './metodo-acceso';
+import { esCuentaDePrueba, metodosDeAcceso, nivelDeAcceso } from './metodo-acceso';
 
 /** Token con la forma de un JWT (cabecera.cuerpo.firma); la firma no se comprueba aquí. */
 function token(cuerpo: unknown): string {
@@ -33,6 +33,22 @@ describe('metodosDeAcceso', () => {
     ['entradas sin método', token({ amr: [{ timestamp: 1 }, 7, null] })],
   ])('%s: devuelve una lista vacía en lugar de fallar', (_, valor) => {
     expect(metodosDeAcceso(valor)).toEqual([]);
+  });
+});
+
+describe('nivelDeAcceso', () => {
+  it('lee el nivel de verificación de la sesión', () => {
+    expect(nivelDeAcceso(token({ aal: 'aal1' }))).toBe('aal1');
+    expect(nivelDeAcceso(token({ aal: 'aal2', amr: [] }))).toBe('aal2');
+  });
+
+  it.each([
+    ['sin token', null],
+    ['cuerpo ilegible', 'a.%%%.c'],
+    ['sin aal', token({ sub: 'x' })],
+    ['aal con otra forma', token({ aal: 2 })],
+  ])('%s: devuelve null', (_, valor) => {
+    expect(nivelDeAcceso(valor)).toBeNull();
   });
 });
 

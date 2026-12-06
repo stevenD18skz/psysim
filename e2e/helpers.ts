@@ -1,8 +1,15 @@
 import { type BrowserContext, type Page, expect } from '@playwright/test';
 
+import { codigoTotpVigente } from '../test/totp';
+
+/**
+ * El docente y el Administrador entran además con el código de su aplicación de autenticación:
+ * `totp` es la clave que imprimió `pnpm db:seed` al configurarla.
+ */
 export const docente = {
   correo: process.env.E2E_DOCENTE_CORREO ?? '',
   contrasena: process.env.E2E_DOCENTE_CONTRASENA ?? '',
+  totp: process.env.E2E_DOCENTE_TOTP ?? '',
 };
 
 export const sinRol = {
@@ -25,9 +32,10 @@ export const estudiante2 = {
 export const administrador = {
   correo: process.env.E2E_ADMIN_CORREO ?? '',
   contrasena: process.env.E2E_ADMIN_CONTRASENA ?? '',
+  totp: process.env.E2E_ADMIN_TOTP ?? '',
 };
 
-export const hayCredenciales = Boolean(docente.correo && docente.contrasena);
+export const hayCredenciales = Boolean(docente.correo && docente.contrasena && docente.totp);
 
 /** Un evento de la respuesta por partes de /api/npc/chat (Server-Sent Events). */
 export const eventoChat = (tipo: string, datos: object = {}) =>
@@ -50,8 +58,11 @@ export async function respuestaDelChat(respuesta: {
   return JSON.parse(fin.slice(fin.indexOf('data: ') + 'data: '.length)).respuesta;
 }
 
-export const hayCredencialesAdmin = Boolean(administrador.correo && administrador.contrasena);
-export const MOTIVO_SIN_ADMIN = 'Define E2E_ADMIN_CORREO y E2E_ADMIN_CONTRASENA (pnpm db:seed)';
+export const hayCredencialesAdmin = Boolean(
+  administrador.correo && administrador.contrasena && administrador.totp
+);
+export const MOTIVO_SIN_ADMIN =
+  'Define E2E_ADMIN_CORREO, E2E_ADMIN_CONTRASENA y E2E_ADMIN_TOTP (pnpm db:seed)';
 
 /**
  * Los flujos del estudiante necesitan su cuenta de prueba (con contraseña: los reales entran con
@@ -70,13 +81,22 @@ export async function iniciarSesion(page: Page, correo: string, contrasena: stri
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
 }
 
+/** Segundo paso del docente: el código de su aplicación en /verificacion. */
+export async function escribirCodigo(page: Page, clave: string) {
+  await expect(page).toHaveURL(/\/verificacion/);
+  await page.getByLabel('Código de 6 números').fill(await codigoTotpVigente(clave));
+  await page.getByRole('button', { name: 'Verificar', exact: true }).click();
+}
+
 export async function iniciarSesionComoDocente(page: Page) {
   await iniciarSesion(page, docente.correo, docente.contrasena);
+  await escribirCodigo(page, docente.totp);
   await expect(page).toHaveURL(/\/inicio$/);
 }
 
 export async function iniciarSesionComoAdmin(page: Page) {
   await iniciarSesion(page, administrador.correo, administrador.contrasena);
+  await escribirCodigo(page, administrador.totp);
   await expect(page).toHaveURL(/\/inicio$/);
 }
 

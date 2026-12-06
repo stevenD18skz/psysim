@@ -240,9 +240,12 @@ describe('Route Handlers', () => {
 
   it('los que modifican datos exigen una sesión válida', () => {
     // Públicos a propósito: el retorno de Google; la salud (solo dice «ok») y la telemetría del
-    // navegador, que no leen ni guardan datos de personas y se protegen por origen, tamaño y tasa.
+    // navegador, que no leen ni guardan datos de personas y se protegen por origen, tamaño y tasa;
+    // y la entrada del modo presencial en una ventana privada, que solo marca el navegador como
+    // compartido y sigue al código (que pide la cuenta del estudiante).
     const publicos = new Set([
       'src/app/auth/callback/route.ts',
+      'src/app/equipo/[codigo]/route.ts',
       'src/app/api/salud/route.ts',
       'src/app/api/telemetria/route.ts',
     ]);

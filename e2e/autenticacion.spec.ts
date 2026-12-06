@@ -5,6 +5,7 @@ import {
   docente,
   hayCredenciales,
   hayCredencialesEstudiante,
+  escribirCodigo,
   iniciarSesion,
   iniciarSesionComoDocente,
   iniciarSesionComoEstudiante,
@@ -87,7 +88,23 @@ test.describe('con credenciales de prueba', () => {
     await page.getByLabel('Correo institucional').fill(docente.correo);
     await page.getByLabel('Contraseña', { exact: true }).fill(docente.contrasena);
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+    // El código de su aplicación conserva la ruta pedida.
+    await expect(page).toHaveURL(/\/verificacion\?siguiente=%2Festudiantes$/);
+    await escribirCodigo(page, docente.totp);
     await expect(page).toHaveURL(/\/estudiantes$/);
+  });
+
+  test('sin el código de su aplicación, el docente no abre el panel', async ({ page }) => {
+    await iniciarSesion(page, docente.correo, docente.contrasena);
+    await expect(page).toHaveURL(/\/verificacion/);
+    await page.goto('/estudiantes');
+    await expect(page).toHaveURL(/\/verificacion$/);
+
+    // Un código equivocado no entra.
+    await page.getByLabel('Código de 6 números').fill('000000');
+    await page.getByRole('button', { name: 'Verificar', exact: true }).click();
+    await expect(page.getByRole('alert')).toContainText('El código no es correcto');
+    await expect(page).toHaveURL(/\/verificacion/);
   });
 
   test('el estudiante entra a sus prácticas y no ve el panel del docente', async ({ page }) => {

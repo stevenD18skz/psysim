@@ -11,6 +11,9 @@ export const ERRORES_GOOGLE = {
   // Modo presencial: la cuenta entregó su equipo a un estudiante hace poco (`ventana.ts`).
   entregado:
     'Entregaste tu equipo a un estudiante hace poco. Por seguridad, tu cuenta no entra con Google hasta que vuelvas a entrar con tu correo y tu contraseña.',
+  // La sesión pasó la duración máxima (`DURACION_MAXIMA_SESION_S`); no viene de Google, pero se
+  // muestra en el mismo lugar.
+  vencida: 'Tu sesión venció. Vuelve a entrar para continuar.',
 } as const;
 
 export type ErrorGoogle = keyof typeof ERRORES_GOOGLE;

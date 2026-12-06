@@ -36,20 +36,28 @@ roles nunca se mezclan: la práctica queda en la cuenta del estudiante, que desp
 retroalimentación.
 
 1. **Entrega.** En el diálogo del código recién generado, o en un código sin usar de la ficha del
-   estudiante, el docente pulsa «Practicar en este equipo» y confirma. `entregarEquipo`
-   (`src/lib/equipo-compartido/actions.ts`) comprueba con RLS que el código sea suyo y siga
-   vigente, guarda para quién es el equipo en la cookie `psysim-entrega` (solo servidor) y marca el
-   equipo como compartido con `psysim-equipo-compartido` (legible en el navegador). Las dos duran
-   4 horas. Después cierra la sesión del docente y lleva a `/entrega`. El botón solo aparece en un
-   computador.
-2. **`/entrega`.** Saluda al estudiante por su nombre y le recuerda el caso. «Continuar con Google»
-   vuelve directo a `/unirse/<código>`. «¿No eres …? Volver a entrar como docente» cancela la
-   entrega.
+   estudiante, el docente pulsa «Practicar en este equipo» y confirma **con su contraseña de
+   PsySim**. `entregarEquipo` (`src/lib/equipo-compartido/actions.ts`) comprueba con RLS que el
+   código sea suyo y siga vigente, y que la contraseña sea correcta: durante la entrega su cuenta
+   no entra con Google y vuelve con ella. (Mirar si la cuenta «tiene contraseña» no sirve: Supabase
+   le pone una al azar a la que se crea solo para Google.) Guarda para quién es el equipo en la
+   cookie `psysim-entrega` (solo servidor) y marca el equipo como compartido con
+   `psysim-equipo-compartido` (legible en el navegador). Las dos duran 4 horas. Después cierra la
+   sesión del docente y lleva a `/entrega`. El botón solo aparece en un computador.
+2. **`/entrega`.** Le pide al docente abrir una **ventana privada** (Ctrl + Mayús + N en Chrome y
+   Edge; Ctrl + Mayús + P en Firefox) con la dirección `/equipo/<código>`. Ahí no están la sesión de
+   Google ni el correo del docente, y al cerrar todas las ventanas privadas se borra lo del
+   estudiante. `/equipo/<código>` (`src/app/equipo/[codigo]/route.ts`) marca esa ventana como
+   compartida y sigue al código, que pide entrar con la cuenta del estudiante. Si no se puede abrir
+   una ventana privada, «¿No puedes abrir una ventana privada?» despliega el flujo anterior en la
+   misma ventana: saluda al estudiante, le recuerda el caso y «Continuar con Google» vuelve directo
+   a `/unirse/<código>`. «Cancelar y volver a entrar como docente» cancela la entrega.
 3. **Práctica.** Es igual que a distancia. Mientras el equipo esté marcado como compartido, la barra
    del estudiante muestra «Equipo compartido · Cerrar sesión» y el cierre de la práctica ofrece
    «Cerrar sesión en este equipo» como acción principal.
-4. **`/entrega/fin`.** Al cerrar la sesión se borran las marcas y se pide cerrar también la sesión
-   de Google (`https://accounts.google.com/Logout`).
+4. **`/entrega/fin`.** Al cerrar la sesión se borran las marcas y se pide cerrar la ventana
+   privada o, si se practicó en una normal, la sesión de Google
+   (`https://accounts.google.com/Logout`).
 
 El último paso es necesario porque cerrar la sesión de PsySim no cierra la de Google. Si queda
 abierta, el siguiente estudiante vería esa cuenta en el selector de Google y podría entrar con ella
@@ -58,8 +66,13 @@ Google si la tiene vinculada.
 
 Además, mientras haya una entrega en curso, `/auth/callback` solo acepta cuentas de estudiante: si
 alguien elige en Google la cuenta del docente, la sesión se cierra y vuelve a `/entrega` con un
-aviso. El docente recupera su equipo entrando con su contraseña, que borra las marcas, o con
-«Volver a entrar como docente».
+aviso. El docente recupera su equipo entrando con su contraseña (y el código de su aplicación de
+autenticación), que borra las marcas, o con «Volver a entrar como docente».
+
+La entrega también queda anotada en la cuenta (`usuario.entrega_hasta`), y la regla de que la
+cuenta del docente no vale con una sesión de Google abierta durante la entrega la aplican la DAL y
+la base de datos (`public.sesion_permitida`, migración `20261118010000`). Así no basta con pedir un
+token directamente a Supabase Auth desde la ventana entregada para leer los datos por REST.
 
 ## Base de datos
 

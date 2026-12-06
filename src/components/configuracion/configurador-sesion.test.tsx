@@ -225,10 +225,17 @@ describe('ConfiguradorSesion', () => {
     const confirmacion = await screen.findByRole('alertdialog', {
       name: /¿Ana practica en este computador\?/,
     });
-    await usuario.click(
-      within(confirmacion).getByRole('button', { name: /Cerrar mi sesión y entregar/ })
-    );
-    expect(entregarEquipo).toHaveBeenCalledWith({ id: '77777777-7777-4777-8777-777777777777' });
+    // Pide su contraseña: con ella recupera el equipo (durante la entrega no entra con Google).
+    const entregar = within(confirmacion).getByRole('button', {
+      name: /Cerrar mi sesión y entregar/,
+    });
+    expect(entregar).toBeDisabled();
+    await usuario.type(within(confirmacion).getByLabelText('Tu contraseña de PsySim'), 'mi-clave');
+    await usuario.click(entregar);
+    expect(entregarEquipo).toHaveBeenCalledWith({
+      id: '77777777-7777-4777-8777-777777777777',
+      contrasena: 'mi-clave',
+    });
   });
 
   it('la vigencia por defecto es de 7 días', async () => {

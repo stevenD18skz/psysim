@@ -5,12 +5,7 @@ import { redirect } from 'next/navigation';
 
 import { type ResultadoAccion } from '@/lib/acciones';
 import { requerirUsuario } from '@/lib/auth/dal';
-import {
-  esRol,
-  PARAM_SIGUIENTE,
-  RUTA_ACCESO_DENEGADO,
-  rutaSiguienteSegura,
-} from '@/lib/auth/routes';
+import { esRol, PARAM_SIGUIENTE, RUTA_ACCESO_DENEGADO, rutaTrasEntrar } from '@/lib/auth/routes';
 import { publicEnv } from '@/lib/env/public';
 import { olvidarEntrega } from '@/lib/equipo-compartido/actions';
 import { cerrarVentanaDeEntrega } from '@/lib/equipo-compartido/ventana';
@@ -97,7 +92,8 @@ export async function iniciarSesion(
   if (perfil.rol !== 'estudiante') {
     await Promise.all([olvidarEntrega(), cerrarVentanaDeEntrega(data.user.id)]);
   }
-  redirect(rutaSiguienteSegura(siguiente, perfil.rol));
+  // El docente sigue con el código de su aplicación (/verificacion), que después lo lleva ahí.
+  redirect(rutaTrasEntrar(siguiente, perfil.rol));
 }
 
 /** Origen de la petición (p. ej. `https://psysim.vercel.app`), para la URL de retorno de OAuth. */
@@ -166,9 +162,12 @@ export async function iniciarSesionConGoogle(siguiente?: string | null): Promise
 }
 
 /**
- * El usuario cambia su contraseña (con la sesión abierta). Si usaba la temporal que le generó el
- * Administrador, deja de pedírsele el cambio. Quien entra con Google también puede crearse una,
- * para entrar con correo y contraseña.
+ * El usuario cambia su contraseña (con la sesión abierta y, si es docente, con el código de su
+ * aplicación ya verificado: `requerirUsuario` lo exige). Si usaba la temporal que le generó el
+ * Administrador, deja de pedírsele el cambio.
+ *
+ * Cambiarla exige la actual. Quien entra solo con Google no la conoce: Supabase le puso una al azar
+ * al crear la cuenta. Para tener una, el Administrador le genera una temporal.
  */
 export async function cambiarContrasena(valores: unknown): Promise<ResultadoAccion<null>> {
   const perfil = await requerirUsuario();
@@ -186,7 +185,11 @@ export async function cambiarContrasena(valores: unknown): Promise<ResultadoAcci
   const fallo = await verificarContrasenaActual(perfil.correo, datos.data.actual);
   if (fallo) {
     if (fallo === 'invalid_credentials') {
-      return { ok: false, error: 'Tu contraseña actual no es correcta.' };
+      return {
+        ok: false,
+        error:
+          'Tu contraseña actual no es correcta. Si entras solo con Google y nunca tuviste una, pídele al administrador una contraseña temporal.',
+      };
     }
     if (fallo === 'over_request_rate_limit' || fallo === '429') {
       return { ok: false, error: 'Demasiados intentos. Espera unos minutos.' };

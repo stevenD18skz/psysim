@@ -291,6 +291,51 @@ export async function restablecerContrasenaDocente(
 }
 
 /**
+ * Restablece la verificación en dos pasos de un docente que perdió o cambió su celular: borra su
+ * aplicación de autenticación y, la próxima vez que entre, configura una nueva. Es la forma de
+ * recuperar la cuenta: Supabase no envía correos (no hay SMTP propio) y los códigos de respaldo aún
+ * son experimentales. Sobre la propia cuenta no se permite: otro Administrador lo hace por ti.
+ */
+export async function restablecerSegundoFactorDocente(
+  valores: unknown
+): Promise<ResultadoAccion<null>> {
+  const yo = await requerirSuperadmin();
+
+  const datos = idDocenteSchema.safeParse(valores);
+  if (!datos.success) {
+    return { ok: false, error: MENSAJE_DATOS_INVALIDOS };
+  }
+  const { id } = datos.data;
+  if (id === yo.id) {
+    return {
+      ok: false,
+      error: 'Otro administrador debe restablecer tu verificación en dos pasos.',
+    };
+  }
+
+  const admin = createAdminClient();
+  if (!(await cuentaDelEquipo(admin, id))) {
+    return { ok: false, error: MENSAJE_NO_DISPONIBLE };
+  }
+
+  const { data, error: errorLista } = await admin.auth.admin.mfa.listFactors({ userId: id });
+  if (errorLista) {
+    log.error('admin.factores_no_leidos', { codigo: errorLista.code });
+    return { ok: false, error: MENSAJE_GENERICO };
+  }
+  for (const factor of data.factors) {
+    const { error } = await admin.auth.admin.mfa.deleteFactor({ id: factor.id, userId: id });
+    if (error) {
+      log.error('admin.factor_no_borrado', { codigo: error.code });
+      return { ok: false, error: MENSAJE_GENERICO };
+    }
+  }
+
+  log.info('admin.segundo_factor_restablecido', { usuario_id: id, por: yo.id });
+  return { ok: true, datos: null };
+}
+
+/**
  * Elimina una cuenta del equipo docente que aún no tiene historial (estudiantes, casos, códigos
  * ni sesiones). Con historial hay que desactivarla: así no se pierden las prácticas de nadie.
  */

@@ -1,6 +1,5 @@
 import 'server-only';
 
-import { type EntradaDeAcceso } from '@/lib/auth/metodo-acceso';
 import { log } from '@/lib/log';
 import { createAdminClient } from '@/lib/supabase/admin';
 
@@ -80,28 +79,5 @@ export async function cerrarVentanaDeEntrega(usuarioId: string): Promise<void> {
   }
 }
 
-/** ¿Sigue vigente la entrega? */
-export function entregaVigente(entregaHasta: string | null, ahora: number = Date.now()): boolean {
-  if (!entregaHasta) return false;
-  const hasta = Date.parse(entregaHasta);
-  return Number.isFinite(hasta) && hasta > ahora;
-}
-
-/**
- * ¿La sesión se abrió con Google después de entregar el equipo? Esas son las que no valen. Una
- * sesión de Google anterior a la entrega (la del teléfono del docente, por ejemplo) sigue
- * sirviendo, igual que cualquier sesión abierta con contraseña. Si el token no dice cuándo se usó
- * Google, se toma como posterior: el docente siempre puede entrar con su contraseña.
- */
-export function googleDuranteLaEntrega(
-  entregaHasta: string | null,
-  entradas: readonly EntradaDeAcceso[],
-  ahora: number = Date.now()
-): boolean {
-  if (!entregaHasta || !entregaVigente(entregaHasta, ahora)) return false;
-  // Supabase expresa el momento de acceso en segundos enteros.
-  const desde = Math.floor(Date.parse(entregaHasta) / 1000) - DURACION_ENTREGA_S;
-  return entradas.some(
-    ({ metodo, momento }) => metodo === 'oauth' && (momento === null || momento >= desde)
-  );
-}
+// Las reglas puras de la ventana viven en `entrega.ts` (también las usa la política de acceso).
+export { entregaVigente, googleDuranteLaEntrega } from './entrega';

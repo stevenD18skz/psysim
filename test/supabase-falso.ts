@@ -121,8 +121,28 @@ export function crearSupabaseFalso() {
     exchangeCodeForSession: vi.fn(async () => ({ data: { user: null }, error: null }) as unknown),
     signOut: vi.fn(async () => ({ error: null }) as unknown),
     updateUser: vi.fn(async () => ({ data: {}, error: null }) as unknown),
+    /** Segundo factor (aplicación de autenticación) de la sesión. */
+    mfa: {
+      listFactors: vi.fn(async () => ({ data: { all: [], totp: [] }, error: null }) as unknown),
+      enroll: vi.fn(
+        async () =>
+          ({
+            data: {
+              id: 'f4c70000-0000-4000-8000-000000000001',
+              totp: { qr_code: 'data:image/svg+xml;utf-8,<svg/>', secret: 'ABCDEFGH', uri: '' },
+            },
+            error: null,
+          }) as unknown
+      ),
+      unenroll: vi.fn(async () => ({ data: {}, error: null }) as unknown),
+      challengeAndVerify: vi.fn(async () => ({ data: {}, error: null }) as unknown),
+    },
     /** API de administración (solo con la clave secreta). */
     admin: {
+      mfa: {
+        listFactors: vi.fn(async () => ({ data: { factors: [] }, error: null }) as unknown),
+        deleteFactor: vi.fn(async () => ({ data: {}, error: null }) as unknown),
+      },
       createUser: vi.fn(async () => ({ data: { user: { id: 'nuevo' } }, error: null }) as unknown),
       updateUserById: vi.fn(async () => ({ data: {}, error: null }) as unknown),
       getUserById: vi.fn(

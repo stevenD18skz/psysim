@@ -12,6 +12,7 @@ import {
   eliminarDocente,
   fijarTopePracticas,
   restablecerContrasenaDocente,
+  restablecerSegundoFactorDocente,
 } from './actions';
 
 vi.mock('@/lib/auth/dal', () => ({ requerirSuperadmin: vi.fn() }));
@@ -240,6 +241,45 @@ describe('restablecerContrasenaDocente', () => {
 
   it('su propia contraseña la cambia desde su cuenta', async () => {
     expect(await restablecerContrasenaDocente({ id: YO })).toMatchObject({ ok: false });
+  });
+});
+
+describe('restablecerSegundoFactorDocente', () => {
+  it('borra la aplicación de autenticación del docente para que configure una nueva', async () => {
+    cuentaDocente();
+    admin.auth.admin.mfa.listFactors.mockResolvedValueOnce({
+      data: { factors: [{ id: 'f1' }, { id: 'f2' }] },
+      error: null,
+    });
+
+    expect(await restablecerSegundoFactorDocente({ id: ID })).toEqual({ ok: true, datos: null });
+    expect(admin.auth.admin.mfa.listFactors).toHaveBeenCalledWith({ userId: ID });
+    expect(admin.auth.admin.mfa.deleteFactor).toHaveBeenCalledWith({ id: 'f1', userId: ID });
+    expect(admin.auth.admin.mfa.deleteFactor).toHaveBeenCalledWith({ id: 'f2', userId: ID });
+  });
+
+  it('la propia la restablece otro Administrador', async () => {
+    expect(await restablecerSegundoFactorDocente({ id: YO })).toMatchObject({ ok: false });
+    expect(admin.auth.admin.mfa.deleteFactor).not.toHaveBeenCalled();
+  });
+
+  it('no toca cuentas de estudiante ni ids inválidos', async () => {
+    admin.responder('usuario', {
+      data: { id: ID, correo: 'e@correounivalle.edu.co', rol: 'estudiante' },
+    });
+    expect(await restablecerSegundoFactorDocente({ id: ID })).toMatchObject({ ok: false });
+    expect(await restablecerSegundoFactorDocente({ id: 'x' })).toMatchObject({ ok: false });
+    expect(admin.auth.admin.mfa.listFactors).not.toHaveBeenCalled();
+  });
+
+  it('si Supabase no borra el factor, lo dice', async () => {
+    cuentaDocente();
+    admin.auth.admin.mfa.listFactors.mockResolvedValueOnce({
+      data: { factors: [{ id: 'f1' }] },
+      error: null,
+    });
+    admin.auth.admin.mfa.deleteFactor.mockResolvedValueOnce({ data: null, error: { code: '500' } });
+    expect(await restablecerSegundoFactorDocente({ id: ID })).toMatchObject({ ok: false });
   });
 });
 

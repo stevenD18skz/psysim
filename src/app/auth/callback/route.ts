@@ -6,7 +6,7 @@ import {
   PARAM_SIGUIENTE,
   RUTA_ACCESO_DENEGADO,
   RUTA_LOGIN,
-  rutaSiguienteSegura,
+  rutaTrasEntrar,
 } from '@/lib/auth/routes';
 import {
   COOKIE_ENTREGA,
@@ -30,6 +30,7 @@ import { log } from '@/lib/log';
  *    Y la cuenta que entregó un equipo no entra con Google mientras dure la entrega, esté o no la
  *    cookie: el docente vuelve con su correo y su contraseña.
  * 4. Redirige a la ruta pedida antes del login, si el rol puede abrirla, o a la de inicio del rol.
+ *    El docente pasa antes por el código de su aplicación de autenticación (/verificacion).
  */
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
@@ -100,5 +101,5 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  return NextResponse.redirect(new URL(rutaSiguienteSegura(siguiente, perfil.rol), request.url));
+  return NextResponse.redirect(new URL(rutaTrasEntrar(siguiente, perfil.rol), request.url));
 }

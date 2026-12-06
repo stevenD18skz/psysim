@@ -102,8 +102,13 @@ comentario general y tus frases subrayadas con los comentarios del docente.
 
 ### 3.1 Entrar
 
-Entra con tu correo y la contraseña temporal que te dio el Administrador; la plataforma te pedirá
-cambiarla. El menú tiene cinco secciones: «Inicio», «Asignar práctica», «Revisiones»,
+Entra con tu correo y la contraseña temporal que te dio el Administrador (o con Google, si tu
+cuenta se creó con tu correo de Google). La primera vez, la plataforma te pide configurar la
+verificación en dos pasos: instala en tu celular una aplicación de autenticación (Google
+Authenticator, Microsoft Authenticator u otra), escanea el código QR y escribe el código de 6
+números que muestra. Desde entonces, cada vez que entres te pedirá ese código. Después te pedirá
+cambiar la contraseña temporal. Una sesión dura como máximo 12 horas: al día siguiente vuelves a
+entrar. El menú tiene cinco secciones: «Inicio», «Asignar práctica», «Revisiones»,
 «Estudiantes» y «Casos».
 
 ### 3.2 Registrar estudiantes
@@ -126,8 +131,12 @@ cerrar la entrevista. Tiene 5 minutos más para cerrarla; después, la práctica
 transcripción verás «Terminó al cumplirse el tiempo de la consulta». 4. Copia el mensaje o el enlace y envíaselo al estudiante por el medio que uses normalmente.
 
 Un código sin usar se puede anular con «Anular». Si el estudiante va a practicar en tu computador,
-usa «Practicar en este equipo»: la plataforma cierra primero tu sesión para que el estudiante
-entre con su propia cuenta.
+usa «Practicar en este equipo» y confirma con tu contraseña de PsySim: la plataforma cierra
+primero tu sesión para que el estudiante entre con su propia cuenta. Después abre una ventana
+privada (Ctrl + Mayús + N en Chrome y Edge) con la dirección que te muestra: ahí no están tu
+cuenta de Google ni tu correo. Al terminar, el estudiante cierra las ventanas privadas. Para
+recuperar tu equipo, entra con tu correo y tu contraseña: mientras dure la entrega, tu cuenta no
+entra con Google.
 
 ### 3.4 Crear un caso propio
 
@@ -161,7 +170,10 @@ estudiante está su hoja de notas, lista para imprimir o guardar como PDF.
 
 El Administrador tiene todas las funciones de un docente y, además, la sección «Docentes». Allí
 crea cuentas con «Nuevo docente» (la plataforma genera una contraseña temporal), las edita, las
-desactiva o las elimina. Una cuenta desactivada pierde el acceso de inmediato.
+desactiva o las elimina. Una cuenta desactivada pierde el acceso de inmediato. Si un docente
+pierde o cambia su celular, «Restablecer verificación en dos pasos» le borra la aplicación y la
+configura de nuevo al entrar; hazlo solo cuando confirmes que es él quien lo pide. Tu propia
+verificación la restablece otro Administrador.
 
 ## 5. Problemas frecuentes
 
@@ -174,6 +186,8 @@ desactiva o las elimina. Una cuenta desactivada pierde el acceso de inmediato.
 | La práctica se cerró por inactividad     | Pasaron 10 minutos sin actividad. Tu docente revisará lo conversado; para practicar de nuevo necesitas otro código. |
 | La práctica terminó sola por el tiempo   | Se cumplieron el tiempo de la consulta y los 5 minutos para cerrarla. Lo conversado quedó guardado para tu docente. |
 | No encuentro la retroalimentación        | Aparece en «Mis prácticas» solo cuando el docente la publica.                                                       |
+| Docente: perdí el celular con el código  | Pídele al Administrador que restablezca tu verificación en dos pasos; al entrar la configuras de nuevo.             |
+| «Tu sesión venció»                       | Una sesión dura como máximo 12 horas. Vuelve a entrar.                                                              |
 
 ## 6. Privacidad
 

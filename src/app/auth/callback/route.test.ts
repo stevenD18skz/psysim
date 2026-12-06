@@ -68,8 +68,11 @@ describe('GET /auth/callback (acceso con Google)', () => {
   it('sin ruta pedida va a la de inicio de su rol', async () => {
     accesoExitoso('estudiante');
     expect(destino(await GET(peticion('?code=abc')))).toBe('/practicas');
+    // El docente pasa antes por el código de su aplicación de autenticación.
     accesoExitoso('docente');
-    expect(destino(await GET(peticion('?code=abc&siguiente=%2Fpracticas')))).toBe('/inicio');
+    expect(destino(await GET(peticion('?code=abc&siguiente=%2Fpracticas')))).toBe(
+      '/verificacion?siguiente=%2Finicio'
+    );
   });
 
   it('una cuenta sin perfil cierra la sesión y ve acceso denegado', async () => {
@@ -134,7 +137,7 @@ describe('GET /auth/callback (acceso con Google)', () => {
     it('pasada la entrega, el docente vuelve a entrar con Google', async () => {
       accesoExitoso('docente');
       vi.mocked(leerVentanaDeEntrega).mockResolvedValue(new Date(Date.now() - 1000).toISOString());
-      expect(destino(await GET(peticion('?code=abc')))).toBe('/inicio');
+      expect(destino(await GET(peticion('?code=abc')))).toBe('/verificacion?siguiente=%2Finicio');
       expect(db.auth.signOut).not.toHaveBeenCalled();
     });
 

@@ -34,7 +34,7 @@ function responderError(status: number, error: string, campos?: MetricsSaveError
 export async function POST(request: Request): Promise<Response> {
   const peticion = idPeticion(request);
   const usuario = await obtenerSesionUsuario();
-  if (usuario.estado === 'sin-sesion') {
+  if (usuario.estado === 'sin-sesion' || usuario.estado === 'vencida') {
     return responderError(401, 'Tu sesión expiró. Vuelve a iniciar sesión.');
   }
   if (usuario.estado === 'sin-permiso' || usuario.perfil.rol !== 'estudiante') {

@@ -21,6 +21,8 @@ export async function GET(request: Request): Promise<Response> {
   if (
     usuario.estado !== 'autorizado' ||
     !ROLES_DOCENTE.includes(usuario.perfil.rol) ||
+    // Sin el código de su aplicación de autenticación, tampoco.
+    usuario.verificacionPendiente ||
     // Con la contraseña temporal sin cambiar, el panel no entrega nada (igual que sus páginas).
     debeCambiarContrasena(usuario.perfil)
   ) {

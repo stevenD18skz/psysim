@@ -973,6 +973,14 @@ export type Database = {
         Returns: number;
       };
       sesion_limite_inactividad: { Args: never; Returns: string };
+      sesion_permitida: {
+        Args: {
+          p_correo: string;
+          p_entrega_hasta: string;
+          p_rol: Database['public']['Enums']['rol_usuario'];
+        };
+        Returns: boolean;
+      };
       tiempo_de_consulta: {
         Args: { p_sesion_id: string };
         Returns: { duracion_s: number; transcurrido_s: number | null }[];

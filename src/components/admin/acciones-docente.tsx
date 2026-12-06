@@ -1,6 +1,15 @@
 'use client';
 
-import { Eye, KeyRound, MoreHorizontal, Pencil, Power, PowerOff, Trash2 } from 'lucide-react';
+import {
+  Eye,
+  KeyRound,
+  MoreHorizontal,
+  Pencil,
+  Power,
+  PowerOff,
+  ShieldOff,
+  Trash2,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
@@ -30,15 +39,17 @@ import {
   cambiarEstadoDocente,
   eliminarDocente,
   restablecerContrasenaDocente,
+  restablecerSegundoFactorDocente,
 } from '@/lib/admin/actions';
 import { type DocenteAdmin } from '@/types';
 import { sinPerderElPanel } from '@/components/comun/sin-perder-el-panel';
 
-type Dialogo = 'editar' | 'contrasena' | 'estado' | 'eliminar' | null;
+type Dialogo = 'editar' | 'contrasena' | 'segundo-factor' | 'estado' | 'eliminar' | null;
 
 /**
  * Menú "⋯" de una cuenta del equipo docente: ver su ficha, editarla, generar una contraseña
- * temporal, desactivarla o reactivarla y eliminarla (solo sin historial). Sobre la propia cuenta
+ * temporal, restablecer su verificación en dos pasos, desactivarla o reactivarla y eliminarla
+ * (solo sin historial). Sobre la propia cuenta
  * solo permite editar los datos.
  */
 export function AccionesDocente({
@@ -125,6 +136,10 @@ export function AccionesDocente({
                 <KeyRound aria-hidden />
                 Generar contraseña temporal
               </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setDialogo('segundo-factor')}>
+                <ShieldOff aria-hidden />
+                Restablecer verificación en dos pasos
+              </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => setDialogo('estado')}>
                 {docente.activo ? <PowerOff aria-hidden /> : <Power aria-hidden />}
@@ -162,6 +177,21 @@ export function AccionesDocente({
         etiquetaConfirmar="Generar contraseña"
         pendiente={pendiente}
         onConfirmar={restablecer}
+      />
+
+      <DialogoConfirmacion
+        abierto={dialogo === 'segundo-factor'}
+        onAbiertoCambia={cerrar}
+        titulo="¿Restablecer la verificación en dos pasos?"
+        descripcion={`Hazlo solo si ${primerNombre} perdió o cambió su celular y te lo pidió en persona o por un canal que confirme que es quien dice. La próxima vez que entre, configurará su aplicación de nuevo.`}
+        etiquetaConfirmar="Restablecer"
+        pendiente={pendiente}
+        onConfirmar={() =>
+          ejecutar(
+            () => restablecerSegundoFactorDocente({ id: docente.id }),
+            'Verificación en dos pasos restablecida.'
+          )
+        }
       />
 
       <DialogoConfirmacion

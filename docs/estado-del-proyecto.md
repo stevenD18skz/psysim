@@ -75,6 +75,71 @@ Para desplegar, en este orden:
 La sesión del orquestador `c6842e66…` (práctica 51b8aecd) quedó `terminated` allá y no se puede
 corregir desde PsySim.
 
+## Inicio de sesión para producción (rama `fix/acceso-produccion`, 18 de noviembre)
+
+Sale de una discusión con Codex (gpt-6.1-sol) sobre cómo deben entrar las cuentas en producción.
+Decisión: **el estudiante sigue entrando solo con Google institucional** (sin contraseñas que
+resetear, bajas a cargo de la universidad); se refuerza todo lo demás. Rama sobre `develop`, sin
+commit.
+
+- **Verificación en dos pasos del docente y del Administrador** (`/verificacion`): un código de 6
+  cifras de una aplicación de autenticación después de la contraseña o de Google. TI de Univalle no
+  exige la verificación en dos pasos en Google, y el docente lee las conversaciones de sus
+  estudiantes. La primera vez se configura con un QR; si alguien pierde el celular, el
+  Administrador la restablece desde el menú del docente («Restablecer verificación en dos pasos»).
+  El estudiante no la usa.
+- **Reglas de la sesión en un solo lugar** (`src/lib/auth/politica-acceso.ts`), aplicadas por la DAL
+  **y por la base de datos** (`public.sesion_permitida`, que llaman `es_docente()` y compañía).
+  Antes vivían solo en la DAL: quien sacaba un token directo de Supabase Auth podía leer por REST.
+  La sesión debe abrirse con un método permitido (Google para el estudiante; contraseña o Google
+  para el docente; nada de enlaces mágicos ni códigos por correo), el estudiante debe tener correo
+  institucional, el docente que entregó su equipo no vale con Google abierto durante la entrega,
+  y **la sesión dura 12 horas como máximo** (sin pagar el plan Pro de Supabase: se mide con la hora
+  del `amr`, que renovar el token no cambia).
+- **Bug corregido:** el docente creado solo para Google podía entregar su equipo y quedarse hasta 4
+  horas fuera de él. Supabase le pone una contraseña al azar y el proveedor `email`, y
+  `tieneContrasena` lo tomaba como «tiene contraseña». Ahora, para entregar el equipo, el docente
+  escribe su contraseña de PsySim y se comprueba. También se corrigió el texto que prometía que
+  quien entra con Google podía crearse una (cambiarla exige la actual).
+- **Modo presencial en una ventana privada:** `/entrega` le pide al docente abrir una ventana
+  privada con `/equipo/<código>`, donde no están su Google ni su correo y al cerrarla se borra todo.
+  El flujo anterior (en la misma ventana) queda plegado como respaldo.
+- **El seed ya no devuelve el rol de Administrador** a una cuenta de prueba a la que se le quitó, y
+  configura el segundo factor de las cuentas de prueba del equipo docente (imprime la clave para
+  `E2E_DOCENTE_TOTP` y `E2E_ADMIN_TOTP`).
+- **`pnpm auth:verificar`:** lee la configuración de Supabase Auth (solo lectura) y falla si se
+  apagó alguna protección que vive en el panel (registro cerrado, contraseña actual para cambiarla,
+  TOTP, Google, sin sesiones anónimas…). Al 17 de noviembre, todo en orden.
+
+Para desplegar, en este orden:
+
+1. **Crear tu cuenta real de Administrador** (con tu correo, no `@psysim.test`) desde `/admin` y
+   configurar en ella la verificación en dos pasos. Hoy el único Administrador de la base es
+   `admin@psysim.test`, y su contraseña vive en el `.env.local`.
+2. Aplicar `20261118010000_metodo_de_acceso_en_las_funciones_de_rol.sql`: funciona con el código de
+   `main` y de `develop` (solo exige lo que su DAL ya exigía; probada en seco con 15 casos).
+3. Correr `pnpm db:seed` para configurar el segundo factor de las cuentas de prueba y copiar las
+   claves que imprime a `E2E_DOCENTE_TOTP` y `E2E_ADMIN_TOTP`.
+4. Fusionar en `develop`, correr los E2E (`--workers=1`: verificar el código cierra las otras
+   sesiones a medio entrar de la misma cuenta) y llevar a `main`.
+5. **Solo después de desplegar en `main`** y de que todo el equipo docente tenga su aplicación
+   configurada, aplicar `20261118020000_segundo_factor_y_duracion_de_sesion.sql`: la base exige
+   `aal2` al docente y las 12 horas a todos. Con el código anterior, ningún docente llega a `aal2`.
+
+Lo que quedó fuera, a propósito:
+
+- **Acceso de emergencia** (estudiante cuyo correo institucional aún no está activo): acordado con
+  Codex, pero es una puerta nueva y va en su propia rama y revisión. Diseño acordado: el docente
+  emite un permiso para un estudiante y una práctica, de un solo uso, que vence solo, revocable y
+  registrado; la DAL y RLS solo lo aceptan para esa práctica (un enlace mágico de Supabase no basta:
+  daría la cuenta completa y su sesión no vence con el enlace).
+- **Separar la base de staging** de la de producción (otro proyecto de Supabase, gratuito): cuando
+  el autor lo decida. Mientras tanto, las cuentas de prueba siguen en la base de producción.
+- **Plan Pro de Supabase:** descartado; la duración máxima de la sesión se aplica en la DAL y en RLS.
+- **Restringir el dominio en Google (`hd`):** no se usa, porque solo orienta el selector y dejaría
+  fuera a los docentes con Gmail. La regla real es el registro previo y el correo institucional en
+  la DAL y en RLS.
+
 ## Documentos clave
 
 | Documento                                                                 | Para qué                                                           |
@@ -138,19 +203,25 @@ Ordenado por lo que más bloquea la entrega. La historia de Taiga va entre paré
 
 ### 3. Corto
 
-9. **Aviso de privacidad:** completar los datos «Por confirmar» y pedir revisión legal (HU-52).
-10. **Créditos de los modelos 3D en la aplicación:** el origen y las licencias ya están en
+9. **Aviso de privacidad:** completar los datos «Por confirmar» y pedir revisión legal (HU-52). La
+   Ley 1581 pide además definir responsable, base jurídica del registro previo, retención y la
+   transferencia a proveedores fuera del país (Google, Supabase, Vercel).
+10. **Desplegar el inicio de sesión para producción** (sección de arriba): cuenta real de
+    Administrador, migraciones en dos pasos, seed y E2E.
+11. **Pasar el cliente OAuth de Google a la universidad:** hoy está en la cuenta personal del autor;
+    quien herede el proyecto lo necesita.
+12. **Créditos de los modelos 3D en la aplicación:** el origen y las licencias ya están en
     [`docs/modelos-3d.md`](modelos-3d.md) y en el Anexo H (8 modelos de Poly Pizza, CC0 y CC BY 3.0;
     los pacientes son propios). Falta una línea de créditos visible en la plataforma.
-11. **Gemini:** revisar cuota y facturación de la clave de producción antes de la evaluación.
-12. **`deepmerge`** (alerta baja de Dependabot, solo en la CLI de shadcn): sin versión corregida;
+13. **Gemini:** revisar cuota y facturación de la clave de producción antes de la evaluación.
+14. **`deepmerge`** (alerta baja de Dependabot, solo en la CLI de shadcn): sin versión corregida;
     revisarla cuando salga.
 
 ### 4. Opcional
 
-13. **Alertas de Vercel** basadas en registros (`docs/observabilidad.md`, sección 5); el monitor
+15. **Alertas de Vercel** basadas en registros (`docs/observabilidad.md`, sección 5); el monitor
     externo ya cubre «aplicación caída» y «base de datos caída».
-14. Que el selector de Google muestre `psysim.vercel.app` en vez del dominio de Supabase (decidido
+16. Que el selector de Google muestre `psysim.vercel.app` en vez del dominio de Supabase (decidido
     dejarlo así; opciones en `docs/simulacion-a-distancia.md`).
 
 ## Documento de grado (revisado el 7 de noviembre; cambios del 8 al final)

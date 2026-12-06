@@ -36,11 +36,39 @@ const PERFIL = {
 
 let db: SupabaseFalso;
 
+/** Hace `segundos` (la hora del `amr` va en segundos). */
+const haceS = (segundos: number) => Math.floor(Date.now() / 1000) - segundos;
+
+/** Token de la sesión de las cookies con los métodos de acceso y el nivel de verificación. */
+function token(amr: unknown, aal = 'aal2') {
+  return `x.${Buffer.from(JSON.stringify({ amr, aal })).toString('base64url')}.y`;
+}
+
+function conSesion(amr: unknown, aal = 'aal2') {
+  db.auth.getSession.mockResolvedValueOnce({
+    data: { session: { access_token: token(amr, aal) } },
+    error: null,
+  });
+}
+
 beforeEach(() => {
   db = crearSupabaseFalso();
   vi.mocked(createClient).mockResolvedValue(db.cliente as never);
   // El perfil completo se lee con la clave secreta (el cliente solo ve id, nombre y rol).
   vi.mocked(createAdminClient).mockReturnValue(db.cliente as never);
+  // Por defecto, una sesión de Google de hace un minuto con el código de la aplicación: vale para
+  // los tres roles (el estudiante no necesita el código, pero tenerlo no le estorba).
+  db.auth.getSession.mockResolvedValue({
+    data: {
+      session: {
+        access_token: token([
+          { method: 'totp', timestamp: haceS(50) },
+          { method: 'oauth', timestamp: haceS(60) },
+        ]),
+      },
+    },
+    error: null,
+  });
 });
 
 function conUsuario() {
@@ -67,6 +95,7 @@ describe('obtenerSesionUsuario (DAL)', () => {
         rol: 'docente',
         contrasenaTemporal: false,
       },
+      verificacionPendiente: false,
     });
   });
 
@@ -81,9 +110,12 @@ describe('obtenerSesionUsuario (DAL)', () => {
   it('con perfil de estudiante también está autorizado (con su rol)', async () => {
     conUsuario();
     db.responder('usuario', { data: { ...PERFIL, rol: 'estudiante' } });
+    conSesion([{ method: 'oauth', timestamp: haceS(60) }], 'aal1');
     expect(await obtenerSesionUsuario()).toMatchObject({
       estado: 'autorizado',
       perfil: { rol: 'estudiante' },
+      // El estudiante no usa la aplicación de autenticación.
+      verificacionPendiente: false,
     });
   });
 
@@ -107,52 +139,109 @@ describe('obtenerSesionUsuario (DAL)', () => {
   // estudiante entra con Google: una sesión suya abierta con contraseña es esa «segunda puerta».
   describe('estudiante que entró con contraseña', () => {
     const ESTUDIANTE = { ...PERFIL, rol: 'estudiante', correo: 'ana.perez@correounivalle.edu.co' };
-    const conSesion = (amr: unknown) =>
-      db.auth.getSession.mockResolvedValueOnce({
-        data: {
-          session: {
-            access_token: `x.${Buffer.from(JSON.stringify({ amr })).toString('base64url')}.y`,
-          },
-        },
-        error: null,
-      });
 
     it('no tiene permiso, aunque la sesión y el rol sean válidos', async () => {
       conUsuario();
       db.responder('usuario', { data: ESTUDIANTE });
-      conSesion([{ method: 'password', timestamp: 1 }]);
+      conSesion([{ method: 'password', timestamp: haceS(60) }]);
       expect(await obtenerSesionUsuario()).toEqual({ estado: 'sin-permiso' });
     });
 
     it('con Google entra como siempre', async () => {
       conUsuario();
       db.responder('usuario', { data: ESTUDIANTE });
-      conSesion([{ method: 'oauth', timestamp: 1 }]);
+      conSesion([{ method: 'oauth', timestamp: haceS(60) }]);
       expect(await obtenerSesionUsuario()).toMatchObject({
         estado: 'autorizado',
         perfil: { rol: 'estudiante' },
       });
     });
 
-    it('si el token no dice el método, no se deja fuera a nadie', async () => {
+    it('si el token no dice con qué se entró, la sesión no vale', async () => {
       conUsuario();
       db.responder('usuario', { data: ESTUDIANTE });
-      expect(await obtenerSesionUsuario()).toMatchObject({ estado: 'autorizado' });
+      db.auth.getSession.mockResolvedValueOnce({ data: { session: null }, error: null });
+      expect(await obtenerSesionUsuario()).toEqual({ estado: 'sin-permiso' });
     });
 
     it('las cuentas de prueba sí entran con contraseña', async () => {
       conUsuario();
       db.responder('usuario', { data: { ...ESTUDIANTE, correo: 'estudiante1@psysim.test' } });
-      conSesion([{ method: 'password', timestamp: 1 }]);
+      conSesion([{ method: 'password', timestamp: haceS(60) }]);
       expect(await obtenerSesionUsuario()).toMatchObject({ estado: 'autorizado' });
     });
 
     it('al docente no le aplica: él sí entra con contraseña', async () => {
       conUsuario();
       db.responder('usuario', { data: PERFIL });
-      conSesion([{ method: 'password', timestamp: 1 }]);
+      conSesion([{ method: 'password', timestamp: haceS(60) }]);
       expect(await obtenerSesionUsuario()).toMatchObject({ estado: 'autorizado' });
     });
+  });
+});
+
+// Auditoría del 17 de noviembre: las mismas reglas que repiten las funciones de rol de la base.
+describe('reglas de la sesión', () => {
+  it('un método que PsySim no ofrece (enlace mágico) no abre la sesión', async () => {
+    conUsuario();
+    db.responder('usuario', { data: PERFIL });
+    conSesion([{ method: 'otp', timestamp: haceS(60) }]);
+    expect(await obtenerSesionUsuario()).toEqual({ estado: 'sin-permiso' });
+  });
+
+  it('el estudiante sin correo institucional no entra', async () => {
+    conUsuario();
+    db.responder('usuario', { data: { ...PERFIL, rol: 'estudiante', correo: 'ana@gmail.com' } });
+    conSesion([{ method: 'oauth', timestamp: haceS(60) }], 'aal1');
+    expect(await obtenerSesionUsuario()).toEqual({ estado: 'sin-permiso' });
+  });
+
+  it('a las 12 horas la sesión vence y requerirUsuario manda a volver a entrar', async () => {
+    conUsuario();
+    db.responder('usuario', { data: PERFIL });
+    conSesion([{ method: 'password', timestamp: haceS(13 * 60 * 60) }]);
+    expect(await obtenerSesionUsuario()).toEqual({ estado: 'vencida' });
+  });
+
+  it('requerirUsuario lleva la sesión vencida al acceso con el aviso', async () => {
+    conUsuario();
+    db.responder('usuario', { data: PERFIL });
+    conSesion([{ method: 'password', timestamp: haceS(13 * 60 * 60) }]);
+    await expect(requerirUsuario()).rejects.toThrow('NEXT_REDIRECT:/login?error=vencida');
+  });
+});
+
+describe('segundo factor del docente', () => {
+  it.each(['docente', 'superadmin'] as const)(
+    'sin el código de su aplicación (%s), la sesión queda pendiente',
+    async rol => {
+      conUsuario();
+      db.responder('usuario', { data: { ...PERFIL, rol } });
+      conSesion([{ method: 'password', timestamp: haceS(60) }], 'aal1');
+      expect(await obtenerSesionUsuario()).toMatchObject({
+        estado: 'autorizado',
+        verificacionPendiente: true,
+      });
+    }
+  );
+
+  it.each([
+    ['requerirUsuario', requerirUsuario],
+    ['requerirDocente', requerirDocente],
+    ['requerirSuperadmin', requerirSuperadmin],
+  ] as const)('%s lleva a /verificacion', async (_, requerir) => {
+    conUsuario();
+    db.responder('usuario', { data: { ...PERFIL, rol: 'superadmin' } });
+    conSesion([{ method: 'oauth', timestamp: haceS(60) }], 'aal1');
+    db.responder('usuario', { data: { entrega_hasta: null } });
+    await expect(requerir()).rejects.toThrow('NEXT_REDIRECT:/verificacion');
+  });
+
+  it('va antes que el cambio de la contraseña temporal', async () => {
+    conUsuario();
+    db.responder('usuario', { data: { ...PERFIL, contrasena_temporal: true } });
+    conSesion([{ method: 'password', timestamp: haceS(60) }], 'aal1');
+    await expect(requerirDocente()).rejects.toThrow('NEXT_REDIRECT:/verificacion');
   });
 });
 
@@ -162,17 +251,7 @@ describe('obtenerSesionUsuario (DAL)', () => {
 describe('docente que entregó su equipo', () => {
   const AHORA = Date.now();
   const HASTA = new Date(AHORA + 3 * 60 * 60 * 1000).toISOString();
-  /** La entrega dura 4 horas: esta empezó hace una. */
-  const haceS = (segundos: number) => Math.floor(AHORA / 1000) - segundos;
-  const conSesion = (amr: unknown) =>
-    db.auth.getSession.mockResolvedValueOnce({
-      data: {
-        session: {
-          access_token: `x.${Buffer.from(JSON.stringify({ amr })).toString('base64url')}.y`,
-        },
-      },
-      error: null,
-    });
+  // La entrega dura 4 horas: esta empezó hace una.
 
   it('una sesión de Google abierta después de la entrega no tiene permiso', async () => {
     conUsuario();

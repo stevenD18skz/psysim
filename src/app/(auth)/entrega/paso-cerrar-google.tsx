@@ -26,8 +26,8 @@ export function PasoCerrarGoogle({
 
   return (
     <Alert role="alert">
-      {/* El saludo al estudiante (el título de la página) aparece al confirmar. */}
-      <h1 className="sr-only">Antes de entregar el equipo</h1>
+      {/* El saludo al estudiante aparece al confirmar. */}
+      <h2 className="sr-only">Antes de entregar el equipo</h2>
       <LogOut aria-hidden />
       <AlertTitle>Docente: antes de entregar el equipo</AlertTitle>
       <AlertDescription className="flex flex-col gap-3">

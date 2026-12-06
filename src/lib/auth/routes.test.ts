@@ -8,6 +8,7 @@ import {
   rolesDeRuta,
   rolPuedeAbrir,
   rutaSiguienteSegura,
+  rutaTrasEntrar,
 } from './routes';
 
 describe('esRutaProtegida', () => {
@@ -114,5 +115,24 @@ describe('rutaSiguienteSegura', () => {
   ])('rechaza %s y usa la ruta de inicio', valor => {
     expect(rutaSiguienteSegura(valor)).toBe(RUTA_INICIO_DOCENTE);
     expect(rutaSiguienteSegura(valor, 'estudiante')).toBe(RUTA_INICIO_ESTUDIANTE);
+  });
+});
+
+describe('rutaTrasEntrar', () => {
+  it('el estudiante va directo a su destino', () => {
+    expect(rutaTrasEntrar('/unirse/abc-defg-hij', 'estudiante')).toBe('/unirse/abc-defg-hij');
+  });
+
+  it('el docente y el Administrador pasan antes por /verificacion, con el destino seguro', () => {
+    expect(rutaTrasEntrar('/estudiantes?pagina=2', 'docente')).toBe(
+      '/verificacion?siguiente=%2Festudiantes%3Fpagina%3D2'
+    );
+    expect(rutaTrasEntrar('//sitio-malicioso.com', 'superadmin')).toBe(
+      '/verificacion?siguiente=%2Finicio'
+    );
+  });
+
+  it('/verificacion no es una ruta protegida: la decide la DAL', () => {
+    expect(esRutaProtegida('/verificacion')).toBe(false);
   });
 });

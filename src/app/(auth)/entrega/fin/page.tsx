@@ -17,7 +17,8 @@ export const metadata: Metadata = {
 
 /**
  * Fin de una práctica en un equipo compartido. La sesión de PsySim ya se cerró; falta la de
- * Google, que sigue abierta en el navegador y quedaría disponible para el siguiente estudiante.
+ * Google, que sigue abierta en el navegador y quedaría disponible para el siguiente estudiante. En
+ * una ventana privada basta con cerrarla; en una normal hay que cerrar Google.
  */
 export default function FinEntregaPage() {
   return (
@@ -48,8 +49,9 @@ export default function FinEntregaPage() {
                 Cerraste tu sesión en PsySim
               </h1>
               <p className="text-muted-foreground">
-                Falta un paso: tu cuenta de Google sigue abierta en este navegador. Ciérrala para
-                que el próximo estudiante no pueda entrar con ella.
+                Falta un paso: tu cuenta de Google sigue abierta en este navegador. Si estás en una
+                ventana privada, ciérrala junto con las demás ventanas privadas y listo. Si no,
+                cierra tu sesión de Google para que el próximo estudiante no pueda entrar con ella.
               </p>
             </div>
 

@@ -37,12 +37,20 @@ pnpm check               # lint + typecheck + format:check + test (correrlo ante
 pnpm test                # Vitest; pnpm test <ruta> para un archivo
 pnpm test:e2e            # Playwright (usa .env.test.local); usar --workers=1 si hay flakes de IA/3D
 pnpm db:types            # regenera src/types/database.types.ts (requiere SUPABASE_ACCESS_TOKEN)
+pnpm db:seed             # cuentas de prueba @psysim.test y su segundo factor (imprime las claves TOTP)
+pnpm auth:verificar      # comprueba los interruptores de seguridad del panel de Supabase Auth
 ```
 
 El pre-commit corre lint-staged y `pnpm typecheck`; commit-msg corre commitlint. En un clon nuevo
 (sin `.next/`), `pnpm typecheck` falla con `Cannot find name 'PageProps'` hasta correr
 `pnpm exec next typegen`. Sin `.env.local` no hay acceso a Supabase ni a la IA: las pruebas
 unitarias funcionan igual (usan valores ficticios), los E2E y `pnpm build` no.
+
+Los E2E del docente y del Administrador necesitan `E2E_DOCENTE_TOTP` y `E2E_ADMIN_TOTP` (las claves
+que imprime `pnpm db:seed`): Playwright genera con ellas el código de `/verificacion`
+(`test/totp.ts`). Correrlos contra el código de la rama (servidor local), no contra un despliegue
+que aún no tenga ese cambio, y con `--workers=1`: verificar el código cierra las otras sesiones a
+medio entrar de la misma cuenta.
 
 ## Mapa del código
 
@@ -71,6 +79,20 @@ unitarias funcionan igual (usan valores ficticios), los E2E y `pnpm build` no.
 Roles: `superadmin` («Administrador», también es docente), `docente`, `estudiante` (entra con Google,
 solo correos `@correounivalle.edu.co`; `psysim.test` para las cuentas de prueba). El registro público
 está desactivado: el Administrador crea docentes y el docente registra estudiantes.
+
+Cómo entra cada uno (decidido el 17 de noviembre tras discutirlo con Codex; detalle en
+`docs/estado-del-proyecto.md`):
+
+- **Estudiante:** solo Google institucional, sin contraseña (Supabase le pone una al azar que nadie
+  conoce). No se le ofrece otra forma de entrar; tampoco enlaces mágicos ni códigos por correo
+  (no hay SMTP propio).
+- **Docente y Administrador:** contraseña o Google y, además, **verificación en dos pasos (TOTP)
+  obligatoria** en `/verificacion` (TI de Univalle no la exige en Google). Si pierden el celular,
+  otro Administrador la restablece desde el menú del docente. Para tener contraseña, quien entra
+  solo con Google le pide al Administrador una temporal (cambiarla exige la actual).
+- **Toda sesión vence a las 12 horas** (sin el plan Pro de Supabase: se mide con la hora del `amr`).
+- **Modo presencial:** el docente confirma su contraseña al entregar el equipo y el estudiante
+  practica en una ventana privada (`/equipo/<código>`).
 
 Defensa en profundidad, en este orden:
 
@@ -110,6 +132,11 @@ Lo que aprendió la auditoría del 2026-10-29 (`docs/auditoria-seguridad.md`, se
   completo lo lee la DAL con la clave secreta.
 - **Las funciones de rol (`es_docente()` y compañía) leen la tabla**, no el claim del JWT: el
   claim sigue vigente hasta una hora después de desactivar o degradar una cuenta.
+- **Con qué se abre una sesión lo deciden la DAL y la base, con las mismas reglas**
+  (`src/lib/auth/politica-acceso.ts` y `public.sesion_permitida`, que llaman las funciones de rol):
+  método permitido por rol, correo institucional del estudiante, entrega del equipo, segundo factor
+  (`aal2`) del docente y 12 horas como máximo. Si cambia una regla, cambia en los dos lados. Hay
+  protecciones que viven en el panel de Supabase Auth: `pnpm auth:verificar` las comprueba.
 - **Toda llamada a la IA pasa por `reservar_peticion_ia`**, también las del docente.
 - **Modo presencial:** lo que una cuenta guarda en el navegador y no debe ver la siguiente persona
   se borra con `olvidarDatosDeLaCuenta()` (`src/lib/datos-locales.ts`); si se añade una clave

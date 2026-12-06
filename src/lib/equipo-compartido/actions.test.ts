@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { requerirDocente, requerirEstudiante } from '@/lib/auth/dal';
+import { verificarContrasenaActual } from '@/lib/auth/verificar-contrasena';
 import { createClient } from '@/lib/supabase/server';
 
 import { crearSupabaseFalso, type SupabaseFalso } from '../../../test/supabase-falso';
@@ -13,6 +14,7 @@ import { abrirVentanaDeEntrega } from './ventana';
 
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }));
 vi.mock('@/lib/auth/dal', () => ({ requerirDocente: vi.fn(), requerirEstudiante: vi.fn() }));
+vi.mock('@/lib/auth/verificar-contrasena', () => ({ verificarContrasenaActual: vi.fn() }));
 vi.mock('@/lib/log', () => ({ log: { info: vi.fn(), error: vi.fn() } }));
 // La entrega anotada en la cuenta del docente (`usuario.entrega_hasta`) se prueba en su archivo.
 vi.mock('./ventana', () => ({ abrirVentanaDeEntrega: vi.fn() }));
@@ -37,8 +39,15 @@ beforeEach(() => {
   almacen = { set: vi.fn(), delete: vi.fn() };
   vi.mocked(cookies).mockResolvedValue(almacen as never);
   vi.mocked(abrirVentanaDeEntrega).mockReset().mockResolvedValue(true);
-  vi.mocked(requerirDocente).mockResolvedValue({ id: DOCENTE, rol: 'docente' } as never);
+  vi.mocked(requerirDocente).mockResolvedValue({
+    id: DOCENTE,
+    rol: 'docente',
+    correo: 'ana@correounivalle.edu.co',
+  } as never);
+  vi.mocked(verificarContrasenaActual).mockReset().mockResolvedValue(null);
 });
+
+const ENTREGA = { id: ID, contrasena: 'mi-clave-segura' };
 
 function asignacion(cambios: Record<string, unknown> = {}) {
   db.responder('asignacion', {
@@ -62,7 +71,7 @@ function cookie(nombre: string) {
 describe('entregarEquipo (modo presencial)', () => {
   it('guarda para quién es el equipo, cierra la sesión del docente y va a la entrega', async () => {
     asignacion();
-    await expect(entregarEquipo({ id: ID })).rejects.toThrow('NEXT_REDIRECT:/entrega');
+    await expect(entregarEquipo(ENTREGA)).rejects.toThrow('NEXT_REDIRECT:/entrega');
 
     expect(requerirDocente).toHaveBeenCalled();
     expect(leerEntrega(cookie(COOKIE_ENTREGA)?.[1])).toEqual({
@@ -79,28 +88,55 @@ describe('entregarEquipo (modo presencial)', () => {
     expect(abrirVentanaDeEntrega).toHaveBeenCalledWith(DOCENTE);
   });
 
-  // P3-01: durante la entrega su cuenta no entra con Google; sin contraseña no podría volver.
-  it('quien solo entra con Google necesita antes una contraseña para recuperar el equipo', async () => {
+  // P3-01: durante la entrega su cuenta no entra con Google; sin su contraseña no podría volver.
+  it('comprueba que el docente sepa su contraseña antes de entregar', async () => {
     asignacion();
-    db.auth.getUser.mockResolvedValueOnce({
-      data: { user: { app_metadata: { provider: 'google', providers: ['google'] } } },
-      error: null,
-    });
+    await expect(entregarEquipo(ENTREGA)).rejects.toThrow('NEXT_REDIRECT:/entrega');
+    expect(verificarContrasenaActual).toHaveBeenCalledWith(
+      'ana@correounivalle.edu.co',
+      'mi-clave-segura'
+    );
+  });
 
-    expect(await entregarEquipo({ id: ID })).toEqual({
+  // Auditoría del 17 de noviembre: una cuenta creada solo para Google tiene el proveedor `email`
+  // y una contraseña al azar que nadie conoce. Antes eso contaba como «tiene contraseña» y el
+  // docente quedaba fuera de su propio equipo hasta 4 horas.
+  it('con una contraseña equivocada (o sin tener una) no entrega el equipo', async () => {
+    asignacion();
+    vi.mocked(verificarContrasenaActual).mockResolvedValueOnce('invalid_credentials');
+
+    expect(await entregarEquipo(ENTREGA)).toEqual({
       ok: false,
-      error: expect.stringMatching(/necesitas una contraseña/),
+      error: expect.stringContaining('pídele al administrador una temporal'),
     });
     expect(abrirVentanaDeEntrega).not.toHaveBeenCalled();
     expect(almacen.set).not.toHaveBeenCalled();
     expect(db.auth.signOut).not.toHaveBeenCalled();
   });
 
+  it('sin la contraseña en la petición, ni siquiera lee el código', async () => {
+    expect(await entregarEquipo({ id: ID })).toEqual({
+      ok: false,
+      error: expect.stringContaining('contraseña'),
+    });
+    expect(verificarContrasenaActual).not.toHaveBeenCalled();
+    expect(db.de('asignacion')).toHaveLength(0);
+  });
+
+  it('con demasiados intentos pide esperar', async () => {
+    asignacion();
+    vi.mocked(verificarContrasenaActual).mockResolvedValueOnce('over_request_rate_limit');
+    expect(await entregarEquipo(ENTREGA)).toEqual({
+      ok: false,
+      error: 'Demasiados intentos. Espera unos minutos.',
+    });
+  });
+
   it('mantiene la sesión docente si no pudo guardar la entrega', async () => {
     asignacion();
     vi.mocked(abrirVentanaDeEntrega).mockResolvedValueOnce(false);
 
-    expect(await entregarEquipo({ id: ID })).toMatchObject({ ok: false });
+    expect(await entregarEquipo(ENTREGA)).toMatchObject({ ok: false });
     expect(almacen.set).not.toHaveBeenCalled();
     expect(db.auth.signOut).not.toHaveBeenCalled();
   });
@@ -111,7 +147,7 @@ describe('entregarEquipo (modo presencial)', () => {
       data: { user: { app_metadata: { provider: 'email', providers: ['email', 'google'] } } },
       error: null,
     });
-    await expect(entregarEquipo({ id: ID })).rejects.toThrow('NEXT_REDIRECT');
+    await expect(entregarEquipo(ENTREGA)).rejects.toThrow('NEXT_REDIRECT');
     expect(leerEntrega(cookie(COOKIE_ENTREGA)?.[1])?.docenteConGoogle).toBe(true);
   });
 
@@ -121,7 +157,7 @@ describe('entregarEquipo (modo presencial)', () => {
     ['vencido', { expira_en: '2026-01-01T00:00:00Z' }],
   ])('no entrega el equipo con un código %s ni cierra la sesión', async (_, cambios) => {
     asignacion(cambios);
-    const resultado = await entregarEquipo({ id: ID });
+    const resultado = await entregarEquipo(ENTREGA);
 
     expect(resultado).toEqual({ ok: false, error: expect.stringMatching(/Genera uno nuevo/) });
     expect(almacen.set).not.toHaveBeenCalled();
@@ -131,7 +167,7 @@ describe('entregarEquipo (modo presencial)', () => {
 
   it('no entrega un código que no es del docente (RLS no lo devuelve)', async () => {
     db.responder('asignacion', { data: null });
-    expect((await entregarEquipo({ id: ID })).ok).toBe(false);
+    expect((await entregarEquipo(ENTREGA)).ok).toBe(false);
     expect(db.auth.signOut).not.toHaveBeenCalled();
   });
 
@@ -142,7 +178,7 @@ describe('entregarEquipo (modo presencial)', () => {
 
   it('si falla la lectura, avisa sin cerrar la sesión', async () => {
     db.responder('asignacion', { error: { code: '500' } });
-    expect((await entregarEquipo({ id: ID })).ok).toBe(false);
+    expect((await entregarEquipo(ENTREGA)).ok).toBe(false);
     expect(db.auth.signOut).not.toHaveBeenCalled();
   });
 });

@@ -18,12 +18,14 @@ import {
   leerEntrega,
   PARAM_CUENTA_RECHAZADA,
   primerNombre,
+  rutaEquipo,
 } from '@/lib/equipo-compartido/entrega';
 
 import { BotonGoogle } from '../login/boton-google';
 import { PanelMarca } from '../login/panel-marca';
 
 import { PasoCerrarGoogle } from './paso-cerrar-google';
+import { VentanaPrivada } from './ventana-privada';
 
 export const metadata: Metadata = {
   title: 'Equipo listo',
@@ -45,10 +47,12 @@ function AccesoDelEstudiante({
 }
 
 /**
- * Modo presencial: pantalla que el docente deja abierta al entregar su computador. El estudiante
- * entra con su cuenta y llega directo a su código. Si el docente tenía Google vinculado, primero
- * confirma que cerró esa sesión; aunque no lo haga, su cuenta no entra con Google mientras dure la
- * entrega (`lib/equipo-compartido/ventana.ts`).
+ * Modo presencial: pantalla que ve el docente al entregar su computador. Lo recomendado es que el
+ * estudiante practique en una ventana privada (`VentanaPrivada`), donde no están la sesión de
+ * Google ni el correo del docente. Si no se puede, el estudiante entra aquí mismo con su cuenta y
+ * llega directo a su código; si el docente tenía Google vinculado, antes confirma que cerró esa
+ * sesión. En los dos casos su cuenta no entra con Google mientras dure la entrega
+ * (`lib/equipo-compartido/ventana.ts`).
  */
 export default async function EntregaPage({ searchParams }: PageProps<'/entrega'>) {
   const cuentaRechazada = (await searchParams)[PARAM_CUENTA_RECHAZADA] === '1';
@@ -92,49 +96,62 @@ export default async function EntregaPage({ searchParams }: PageProps<'/entrega'
                 </AlertDescription>
               </Alert>
             )}
-            {/* Con Google vinculado, el docente confirma primero que cerró esa sesión. */}
-            <AccesoDelEstudiante conPaso={entrega.docenteConGoogle} estudiante={nombre}>
-              <div className="flex flex-col gap-2">
-                <p className="mb-2 w-fit rounded-full bg-salvia-suave px-3 py-1 text-sm font-medium text-salvia-oscuro">
-                  Equipo listo para {entrega.estudiante}
-                </p>
-                <h1 className="text-[2.2rem] leading-[1.05] font-bold tracking-[-0.025em]">
-                  Hola, {nombre}
-                </h1>
-                <p className="text-muted-foreground">
-                  Tu docente te preparó la práctica{' '}
-                  <span className="font-medium text-foreground">{entrega.caso}</span> en este
-                  computador.
-                </p>
-              </div>
+            <div className="flex flex-col gap-2">
+              <p className="mb-2 w-fit rounded-full bg-salvia-suave px-3 py-1 text-sm font-medium text-salvia-oscuro">
+                Práctica en este computador
+              </p>
+              <h1 className="text-[2.2rem] leading-[1.05] font-bold tracking-[-0.025em]">
+                Equipo listo para {nombre}
+              </h1>
+              <p className="text-muted-foreground">
+                Para que {nombre} practique{' '}
+                <span className="font-medium text-foreground">{entrega.caso}</span> sin ver tu
+                cuenta de Google ni tu correo, ábrele una ventana privada.
+              </p>
+            </div>
 
-              <ol className="flex flex-col gap-3 text-sm leading-relaxed">
-                <li className="flex gap-3">
-                  <UserRound className="mt-0.5 size-4 shrink-0 text-salvia" aria-hidden />
-                  <span>
-                    Entra con tu correo @correounivalle.edu.co. Si Google te muestra otra cuenta,
-                    elige <ControlCitado>Usar otra cuenta</ControlCitado>.
-                  </span>
-                </li>
-                <li className="flex gap-3">
-                  <KeyRound className="mt-0.5 size-4 shrink-0 text-salvia" aria-hidden />
-                  <span>
-                    Tu código <span className="font-mono font-semibold">{entrega.codigo}</span> ya
-                    está cargado: solo confírmalo.
-                  </span>
-                </li>
-                <li className="flex gap-3">
-                  <LogOut className="mt-0.5 size-4 shrink-0 text-salvia" aria-hidden />
-                  <span>Al terminar, cierra tu sesión para que nadie más vea tus prácticas.</span>
-                </li>
-              </ol>
+            <VentanaPrivada ruta={rutaEquipo(entrega.codigo)} estudiante={nombre}>
+              {/* Con Google vinculado, el docente confirma primero que cerró esa sesión. */}
+              <AccesoDelEstudiante conPaso={entrega.docenteConGoogle} estudiante={nombre}>
+                <div className="flex flex-col gap-2">
+                  <h2 className="text-2xl leading-tight font-bold tracking-[-0.02em]">
+                    Hola, {nombre}
+                  </h2>
+                  <p className="text-muted-foreground">
+                    Tu docente te preparó la práctica{' '}
+                    <span className="font-medium text-foreground">{entrega.caso}</span> en este
+                    computador.
+                  </p>
+                </div>
 
-              <BotonGoogle siguiente={destino} />
-            </AccesoDelEstudiante>
+                <ol className="flex flex-col gap-3 text-sm leading-relaxed">
+                  <li className="flex gap-3">
+                    <UserRound className="mt-0.5 size-4 shrink-0 text-salvia" aria-hidden />
+                    <span>
+                      Entra con tu correo @correounivalle.edu.co. Si Google te muestra otra cuenta,
+                      elige <ControlCitado>Usar otra cuenta</ControlCitado>.
+                    </span>
+                  </li>
+                  <li className="flex gap-3">
+                    <KeyRound className="mt-0.5 size-4 shrink-0 text-salvia" aria-hidden />
+                    <span>
+                      Tu código <span className="font-mono font-semibold">{entrega.codigo}</span> ya
+                      está cargado: solo confírmalo.
+                    </span>
+                  </li>
+                  <li className="flex gap-3">
+                    <LogOut className="mt-0.5 size-4 shrink-0 text-salvia" aria-hidden />
+                    <span>Al terminar, cierra tu sesión para que nadie más vea tus prácticas.</span>
+                  </li>
+                </ol>
+
+                <BotonGoogle siguiente={destino} />
+              </AccesoDelEstudiante>
+            </VentanaPrivada>
 
             <form action={cancelarEntrega}>
               <Button type="submit" variant="link" className="h-auto px-0 text-muted-foreground">
-                ¿No eres {nombre}? Volver a entrar como docente
+                Cancelar y volver a entrar como docente
               </Button>
             </form>
           </div>

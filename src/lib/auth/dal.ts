@@ -3,7 +3,13 @@ import 'server-only';
 import { redirect } from 'next/navigation';
 import { cache } from 'react';
 
-import { entradasDeAcceso, esCuentaDePrueba } from '@/lib/auth/metodo-acceso';
+import { PARAM_ERROR_LOGIN } from '@/lib/auth/google';
+import { entradasDeAcceso, nivelDeAcceso } from '@/lib/auth/metodo-acceso';
+import {
+  type RechazoDeSesion,
+  rechazoDeLaSesion,
+  requiereSegundoFactor,
+} from '@/lib/auth/politica-acceso';
 import {
   esRol,
   ROLES_DOCENTE,
@@ -11,8 +17,9 @@ import {
   RUTA_CAMBIAR_CONTRASENA,
   RUTA_INICIO,
   RUTA_LOGIN,
+  RUTA_VERIFICACION,
 } from '@/lib/auth/routes';
-import { googleDuranteLaEntrega, leerVentanaDeEntrega } from '@/lib/equipo-compartido/ventana';
+import { leerVentanaDeEntrega } from '@/lib/equipo-compartido/ventana';
 import { log } from '@/lib/log';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
@@ -20,8 +27,22 @@ import { type PerfilUsuario, type RolUsuario } from '@/types';
 
 export type SesionUsuario =
   | { estado: 'sin-sesion' }
+  /** Pasó la duración máxima de una sesión (`DURACION_MAXIMA_SESION_S`): hay que volver a entrar. */
+  | { estado: 'vencida' }
   | { estado: 'sin-permiso' }
-  | { estado: 'autorizado'; perfil: PerfilUsuario };
+  | {
+      estado: 'autorizado';
+      perfil: PerfilUsuario;
+      /** Docente o Administrador que todavía no verificó el código de su aplicación. */
+      verificacionPendiente: boolean;
+    };
+
+/** Evento del registro para cada motivo por el que se rechaza una sesión. */
+const EVENTO_RECHAZO: Record<Exclude<RechazoDeSesion, 'vencida'>, string> = {
+  metodo: 'auth.metodo_no_permitido',
+  dominio: 'auth.estudiante_sin_correo_institucional',
+  entrega: 'auth.google_tras_entregar_el_equipo',
+};
 
 /**
  * Data Access Layer: verificación autoritativa de la sesión y del rol.
@@ -35,10 +56,13 @@ export type SesionUsuario =
  * cliente solo puede leer `id`, `nombre` y `rol` de `usuario` (así el estudiante no ve el correo
  * ni el estado de la cuenta de sus docentes).
  *
- * El estudiante entra con Google. La acción de cambiar contraseña no le deja crearse una, pero la
- * API de Supabase Auth sí acepta una contraseña nueva de cualquiera que tenga un token de sesión:
- * quien encontrara su sesión abierta podría crearle esa segunda puerta. Por eso una sesión de
- * estudiante abierta con contraseña no tiene permiso (salvo las cuentas de prueba).
+ * Además, la sesión tiene que haberse abierto con un método que esa cuenta puede usar, no puede
+ * pasar de la duración máxima y, para el docente, no puede ser una de Google abierta después de
+ * entregar su equipo (`politica-acceso.ts`, que la base de datos repite en sus funciones de rol).
+ * El estudiante entra con Google: la API de Supabase Auth aceptaría una contraseña nueva de
+ * cualquiera que tenga un token de sesión, y quien encontrara su sesión abierta podría crearle esa
+ * segunda puerta. Por eso una sesión de estudiante abierta con contraseña no tiene permiso (salvo
+ * las cuentas de prueba).
  */
 export const obtenerSesionUsuario = cache(async (): Promise<SesionUsuario> => {
   const supabase = await createClient();
@@ -69,25 +93,28 @@ export const obtenerSesionUsuario = cache(async (): Promise<SesionUsuario> => {
 
   // El token es el de la sesión que `getUser()` acaba de validar con el servidor de Auth.
   const { data: sesion } = await supabase.auth.getSession();
-  const entradas = entradasDeAcceso(sesion.session?.access_token);
-  const entroCon = (metodo: string) => entradas.some(entrada => entrada.metodo === metodo);
+  const token = sesion.session?.access_token;
+  const entradas = entradasDeAcceso(token);
 
-  if (perfil.rol === 'estudiante') {
-    if (!esCuentaDePrueba(perfil.correo) && entroCon('password')) {
-      log.warn('auth.estudiante_con_contrasena', { usuario_id: perfil.id });
-      return { estado: 'sin-permiso' };
-    }
-  } else if (entroCon('oauth')) {
-    // Modo presencial: tras entregar su equipo, la cuenta del docente no vale con una sesión de
-    // Google abierta después de la entrega (`ventana.ts`). `/auth/callback` ya lo rechaza con su
-    // aviso; esto cubre una sesión conseguida sin pasar por ahí. Solo cuesta una lectura a quien
-    // entró con Google.
-    const entregaHasta = await leerVentanaDeEntrega(perfil.id);
-    if (entregaHasta === undefined) return { estado: 'sin-permiso' };
-    if (googleDuranteLaEntrega(entregaHasta, entradas)) {
-      log.warn('auth.google_tras_entregar_el_equipo', { usuario_id: perfil.id });
-      return { estado: 'sin-permiso' };
-    }
+  // La entrega del equipo solo pesa sobre una sesión de Google de un docente: solo a ella le
+  // cuesta una lectura más.
+  let entregaHasta: string | null = null;
+  if (perfil.rol !== 'estudiante' && entradas.some(entrada => entrada.metodo === 'oauth')) {
+    const leida = await leerVentanaDeEntrega(perfil.id);
+    if (leida === undefined) return { estado: 'sin-permiso' };
+    entregaHasta = leida;
+  }
+
+  const rechazo = rechazoDeLaSesion({
+    rol: perfil.rol,
+    correo: perfil.correo,
+    entradas,
+    entregaHasta,
+  });
+  if (rechazo === 'vencida') return { estado: 'vencida' };
+  if (rechazo) {
+    log.warn(EVENTO_RECHAZO[rechazo], { usuario_id: perfil.id });
+    return { estado: 'sin-permiso' };
   }
 
   return {
@@ -100,11 +127,13 @@ export const obtenerSesionUsuario = cache(async (): Promise<SesionUsuario> => {
       rol: perfil.rol,
       contrasenaTemporal: perfil.contrasena_temporal,
     },
+    verificacionPendiente: requiereSegundoFactor(perfil.rol, nivelDeAcceso(token)),
   };
 });
 
 /**
- * Exige una sesión válida con cualquier rol. Redirige a /login o a /acceso-denegado si no la hay.
+ * Exige una sesión válida con cualquier rol. Redirige a /login o a /acceso-denegado si no la hay,
+ * y a /verificacion si es de un docente que aún no verificó el código de su aplicación.
  */
 export async function requerirUsuario(): Promise<PerfilUsuario> {
   const sesion = await obtenerSesionUsuario();
@@ -112,8 +141,14 @@ export async function requerirUsuario(): Promise<PerfilUsuario> {
   if (sesion.estado === 'sin-sesion') {
     redirect(RUTA_LOGIN);
   }
+  if (sesion.estado === 'vencida') {
+    redirect(`${RUTA_LOGIN}?${PARAM_ERROR_LOGIN}=vencida`);
+  }
   if (sesion.estado === 'sin-permiso') {
     redirect(RUTA_ACCESO_DENEGADO);
+  }
+  if (sesion.verificacionPendiente) {
+    redirect(RUTA_VERIFICACION);
   }
 
   return sesion.perfil;

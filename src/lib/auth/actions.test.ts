@@ -47,12 +47,12 @@ function loginExitoso(correo = CREDENCIALES.correo) {
 }
 
 describe('iniciarSesion (HU-02)', () => {
-  it('un docente entra y va a la ruta solicitada (si es segura)', async () => {
+  it('un docente entra, pasa por el código de su aplicación y va a la ruta solicitada', async () => {
     loginExitoso();
     db.responder('usuario', { data: { rol: 'docente' } });
 
     await expect(iniciarSesion(CREDENCIALES, '/estudiantes?pagina=2')).rejects.toThrow(
-      'NEXT_REDIRECT:/estudiantes?pagina=2'
+      'NEXT_REDIRECT:/verificacion?siguiente=%2Festudiantes%3Fpagina%3D2'
     );
     expect(db.auth.signInWithPassword).toHaveBeenCalledWith({
       email: CREDENCIALES.correo,
@@ -68,7 +68,7 @@ describe('iniciarSesion (HU-02)', () => {
     loginExitoso();
     db.responder('usuario', { data: { rol: 'docente' } });
     await expect(iniciarSesion(CREDENCIALES, '//sitio-malicioso.com')).rejects.toThrow(
-      'NEXT_REDIRECT:/inicio'
+      'NEXT_REDIRECT:/verificacion?siguiente=%2Finicio'
     );
   });
 
@@ -287,7 +287,8 @@ describe('cambiarContrasena', () => {
     vi.mocked(verificarContrasenaActual).mockResolvedValueOnce('invalid_credentials');
     expect(await cambiarContrasena(NUEVA)).toEqual({
       ok: false,
-      error: 'Tu contraseña actual no es correcta.',
+      // Quien entra solo con Google no la conoce: sabe a quién pedírsela.
+      error: expect.stringContaining('pídele al administrador una contraseña temporal'),
     });
     expect(db.auth.updateUser).not.toHaveBeenCalled();
   });
