@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest';
 import {
   componerInstrucciones,
   quitarReglasIncrustadas,
+  REGLAS_DE_SEGURIDAD,
   REGLAS_FIJAS,
   TEXTO_REGLAS,
+  TEXTO_REGLAS_DE_SEGURIDAD,
 } from './reglas';
 
 describe('reglas fijas del paciente', () => {
@@ -52,5 +54,16 @@ describe('reglas fijas del paciente', () => {
     const texto = REGLAS_FIJAS.join(' ');
     expect(texto).toMatch(/nunca describas métodos/i);
     expect(texto).toMatch(/dañar a otras personas/i);
+  });
+
+  it('las reglas de seguridad son las mismas que recibe Gemini', () => {
+    for (const regla of REGLAS_DE_SEGURIDAD) expect(REGLAS_FIJAS).toContain(regla);
+    expect(REGLAS_DE_SEGURIDAD.join(' ')).toMatch(/nunca describas métodos/);
+    expect(REGLAS_DE_SEGURIDAD.join(' ')).toMatch(/No des diagnósticos/);
+  });
+
+  it('el bloque de seguridad no se confunde con las reglas viejas de un prompt', () => {
+    const contexto = `Eres Sara.\n\n${TEXTO_REGLAS_DE_SEGURIDAD}`;
+    expect(quitarReglasIncrustadas(contexto)).toBe(contexto);
   });
 });

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
 import { ACTITUDES, type IdRiesgo, SINTOMAS } from '@/lib/casos/opciones';
-import { quitarReglasIncrustadas } from '@/lib/ia/reglas';
+import { quitarReglasIncrustadas, TEXTO_REGLAS_DE_SEGURIDAD } from '@/lib/ia/reglas';
 import { type CamposCaso } from '@/schemas/caso.schema';
 import { type CategoriaEscenario, type DificultadEscenario } from '@/types';
 
@@ -14,7 +14,7 @@ export const PREFIJO_3D = '-3D-';
  * Al cambiar cómo se envía un caso, se actualiza la versión para que las prácticas nuevas
  * usen los datos nuevos sin modificar los escenarios de las sesiones abiertas.
  */
-export const VERSION_MAPEO = 4;
+export const VERSION_MAPEO = 5;
 
 /** Lo que PsySim sabe de un caso y hace falta para describirlo en el orquestador. */
 export interface CasoParaOrquestador {
@@ -177,7 +177,9 @@ export function perfilDelCaso(caso: CasoParaOrquestador): PerfilOrquestador {
 
 /**
  * El contexto describe el caso y los ajustes del docente. El orquestador compone sus propias
- * instrucciones de conversación y devuelve la severidad como dato del turno.
+ * instrucciones de conversación y devuelve la severidad como dato del turno. Al final van las
+ * reglas de seguridad: sin ellas, el proveedor principal no recibía la prohibición de describir
+ * métodos de autolesión que Gemini sí recibe.
  */
 export function escenarioDelCaso(
   caso: CasoParaOrquestador,
@@ -190,7 +192,7 @@ export function escenarioDelCaso(
 
   return {
     name: `${PREFIJO_3D} ${caso.codigo} · ${recortar(caso.titulo, 90)}${sufijo}`,
-    context: quitarReglasIncrustadas(caso.prompt),
+    context: `${quitarReglasIncrustadas(caso.prompt)}\n\n${TEXTO_REGLAS_DE_SEGURIDAD}`,
     severity: inicial,
     risk_flags: bandera ? [bandera] : [],
     constraints: { origen: 'PsySim', caso: caso.codigo, mapeo: VERSION_MAPEO },

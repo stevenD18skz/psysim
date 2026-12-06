@@ -68,7 +68,7 @@ function recordarGuiaVista() {
 /** Lo que conviene saber antes de empezar: nunca se pliega (ninguna regla invisible). */
 const REGLAS = [
   ACUERDO_FICCION,
-  'Conversas con una IA (Google Gemini), no con una persona. Puede equivocarse o salirse del caso; si pasa, sigue como lo harías en consulta y cuéntaselo luego a tu docente.',
+  'Conversas con una IA (el orquestador de pacientes simulados o Google Gemini), no con una persona. Puede equivocarse o salirse del caso; si pasa, sigue como lo harías en consulta y cuéntaselo luego a tu docente.',
   'Tu docente leerá la conversación completa cuando termines, incluidas las respuestas que reformules. No la ve en vivo.',
   `Si pasan ${MINUTOS_CIERRE_INACTIVIDAD} minutos sin actividad, la práctica se cierra sola. Cuenta también ahora, mientras lees, y si sales. Te avisamos un minuto antes.`,
   'Tu código ya se usó. Si la práctica se cierra, necesitas un código nuevo para repetirla.',

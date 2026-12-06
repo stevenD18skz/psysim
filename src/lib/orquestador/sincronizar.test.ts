@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getOrquestadorEnv } from '@/lib/env/orquestador';
+import { TEXTO_REGLAS_DE_SEGURIDAD } from '@/lib/ia/reglas';
 import { log } from '@/lib/log';
 import { createAdminClient } from '@/lib/supabase/admin';
 
@@ -123,7 +124,7 @@ describe('asegurarCaso', () => {
       { name: string; context: string },
     ];
     expect(escenario.name).toMatch(/^-3D- E-01 · Duelo y pérdida$/);
-    expect(escenario.context).toBe(PROMPT);
+    expect(escenario.context).toBe(`${PROMPT}\n\n${TEXTO_REGLAS_DE_SEGURIDAD}`);
     // Se guarda bajo la huella de lo enviado: cada versión del contenido tiene los suyos.
     expect(guardarCasoSincronizado).toHaveBeenCalledWith(ESCENARIO, HUELLA, alDia);
     // Crear por primera vez no es una recreación: no se registra.
@@ -258,7 +259,7 @@ describe('asegurarCaso', () => {
         { name: string; context: string },
       ];
       expect(escenario.name).toBe(`-3D- E-01 · Duelo y pérdida · ajuste ${variante.slice(0, 8)}`);
-      expect(escenario.context).toBe(PROMPT_AJUSTADO);
+      expect(escenario.context).toBe(`${PROMPT_AJUSTADO}\n\n${TEXTO_REGLAS_DE_SEGURIDAD}`);
       expect(falso.crearPerfil).not.toHaveBeenCalled();
       expect(guardarCasoSincronizado).toHaveBeenCalledWith(
         ESCENARIO,
