@@ -37,9 +37,98 @@ export const TIPOS_MUEBLE = [
   'cuadro',
   'ventana',
   'reloj',
-  /** Objeto decorativo solo GLB (taza, libros, lámpara de escritorio…); sin versión procedural. */
+  'aparador',
+  'comoda',
+  'repisa',
+  'puf',
+  'espejo',
+  'perchero',
+  'mecedora',
+  'biombo',
+  /** Listones que revisten la pared, del suelo a 2,36 m. */
+  'panel',
+  'corcho',
+  /** Cuelga del techo: su altura es la de la sala. */
+  'lampara-colgante',
+  /** Objeto pequeño (taza, libros, lámpara de escritorio…), según su `variante` o `modelo`. */
   'decoracion',
 ] as const;
+
+/** Piezas que se piden por su nombre en el JSON, según el tipo de mueble. */
+export const VARIANTES_POR_TIPO = {
+  planta: [
+    'hojas-anchas',
+    'lengua-de-suegra',
+    'arbolito',
+    'monstera',
+    'ave-del-paraiso',
+    'cactus',
+    'planta-colgante',
+    'ficus-lira',
+    'palma',
+    'helecho',
+  ],
+  'lampara-pie': ['lampara-tripode', 'lampara-arco'],
+  'lampara-colgante': ['campana', 'sputnik'],
+  alfombra: ['ondas', 'rayas', 'ajedrez', 'persa', 'redonda', 'manchas', 'rombos'],
+  cuadro: [
+    'cuadro-sol',
+    'cuadro-arcos',
+    'cuadro-hojas',
+    'cuadro-formas',
+    'cuadro-rama',
+    'cuadro-paisaje',
+    'cuadro-jarrones',
+    'cuadro-luna',
+    'cuadro-olas',
+    'cuadro-piedras',
+    'cuadro-atomico',
+    'cuadro-montes',
+  ],
+  decoracion: [
+    'libros',
+    'taza',
+    'revista',
+    'lampara-escritorio',
+    'lampara-hongo',
+    'tocadiscos',
+    'vinilos',
+    'florero',
+    'ceramica',
+    'portarretratos',
+    'suculenta',
+    'manta',
+    'canasta',
+    'radio',
+    'globo-terraqueo',
+    'sol-de-pared',
+    'jarron-piso',
+    'juego-de-te',
+    'cesta-de-lana',
+    'cojines-piso',
+    'guitarra',
+    'mesa-ajedrez',
+    'libros-piso',
+    'mural-lomas',
+    'mural-arcos',
+    'banderines',
+    'casilleros',
+    'estante-cubos',
+    'puf-pera',
+    'mochila',
+    'pizarra',
+  ],
+} as const satisfies Partial<Record<(typeof TIPOS_MUEBLE)[number], readonly string[]>>;
+
+export const VARIANTES_MUEBLE = [
+  ...VARIANTES_POR_TIPO.planta,
+  ...VARIANTES_POR_TIPO['lampara-pie'],
+  ...VARIANTES_POR_TIPO['lampara-colgante'],
+  ...VARIANTES_POR_TIPO.alfombra,
+  ...VARIANTES_POR_TIPO.cuadro,
+  ...VARIANTES_POR_TIPO.decoracion,
+] as const;
+export type VarianteMueble = (typeof VARIANTES_MUEBLE)[number];
 
 export const tipoMuebleSchema = z.enum(TIPOS_MUEBLE);
 
@@ -64,13 +153,15 @@ export type AjusteModelo = z.output<typeof ajusteModeloSchema>;
 const muebleSchema = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/, 'El id del mueble debe ser kebab-case.'),
   tipo: tipoMuebleSchema,
-  /** Si se omite (o el GLB no carga) se dibuja un mueble procedural del mismo tipo. */
+  /** GLB propio de esta escena. Si se omite se usa la pieza del mobiliario de PsySim. */
   modelo: rutaModeloSchema.optional(),
   ajuste: ajusteModeloSchema.optional(),
+  /** Cuál de las piezas de ese tipo (`VARIANTES_POR_TIPO`). */
+  variante: z.enum(VARIANTES_MUEBLE).optional(),
   posicion: vector3,
   rotacion: grados.default(0),
   escala: escala.default(1),
-  /** Color principal del mueble procedural. */
+  /** Color principal del mueble. */
   color: colorHex.optional(),
   /** Si el estudiante choca con él. Las alfombras, cuadros y ventanas no colisionan. */
   colision: z.boolean().default(true),
@@ -124,13 +215,13 @@ export const escenaSchema = z
       escala: escala.default(1),
       postura: z.enum(['sentado', 'de-pie']).default('sentado'),
       /**
-       * Altura (m) del asiento donde se sienta el personaje: 0,56 en el sillón y el sofá
-       * procedurales, 0,49 en la silla.
+       * Altura (m) del asiento donde se sienta el personaje: 0,48 en el sillón y el
+       * sofá, 0,46 en la silla.
        */
-      alturaAsiento: z.number().min(0.2).max(1.2).default(0.56),
+      alturaAsiento: z.number().min(0.2).max(1.2).default(0.48),
       /**
-       * Piernas del personaje sentado: `estiradas` sobre el cojín (sillones y sofás profundos) o
-       * `dobladas`, colgando por el borde (sillas).
+       * Piernas del personaje sentado: `estiradas`, con los pies algo adelante (sillones y
+       * sofás), o `dobladas` en ángulo recto (sillas). Los pies siempre quedan en el suelo.
        */
       piernas: z.enum(['estiradas', 'dobladas']).default('estiradas'),
       /**
@@ -203,6 +294,20 @@ export const escenaSchema = z
         message: 'La posición inicial de la cámara debe estar dentro de los límites de navegación.',
       });
     }
+
+    escena.mobiliario.forEach(({ tipo, variante }, i) => {
+      const validas: readonly string[] =
+        tipo in VARIANTES_POR_TIPO
+          ? VARIANTES_POR_TIPO[tipo as keyof typeof VARIANTES_POR_TIPO]
+          : [];
+      if (variante && !validas.includes(variante)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['mobiliario', i, 'variante'],
+          message: `«${variante}» no es una variante de «${tipo}».`,
+        });
+      }
+    });
 
     const ids = escena.mobiliario.map(m => m.id);
     const duplicado = ids.find((id, i) => ids.indexOf(id) !== i);

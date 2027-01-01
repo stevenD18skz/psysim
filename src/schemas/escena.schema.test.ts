@@ -61,7 +61,7 @@ describe('escenaSchema', () => {
     delete escena.npc.alturaAsiento;
     delete escena.npc.piernas;
     expect(escenaSchema.parse(escena).npc).toMatchObject({
-      alturaAsiento: 0.56,
+      alturaAsiento: 0.48,
       piernas: 'estiradas',
     });
   });

@@ -9,8 +9,8 @@ import { VistaExterior } from '@/components/3d/vista-exterior';
 import { type TipoMueble } from '@/schemas/escena.schema';
 
 /*
- * Mobiliario procedural de bajo poligonaje. Sirve como versión por defecto de cada tipo de
- * mueble mientras no exista su GLB, y como respaldo si el GLB no carga. Convención: origen
+ * Mobiliario procedural de bajo poligonaje: respaldo de cada tipo de mueble si no carga el
+ * mobiliario modelado (`mueble-modelado.tsx`). Convención: origen
  * en el suelo, centrado, con el frente del mueble mirando hacia +Z. Medidas en metros.
  */
 
@@ -540,10 +540,10 @@ function Ventana({ semilla }: { semilla: string }) {
 }
 
 /**
- * Reloj de pared que marca la hora real: el estudiante puede llevar el tiempo de la sesión
+ * Agujas del reloj de pared, que marca la hora real: el estudiante puede llevar el tiempo de la sesión
  * mirando el consultorio, como en una consulta, sin depender del cronómetro de la interfaz.
  */
-function Reloj() {
+export function AgujasReloj() {
   const horario = useRef<Group>(null);
   const minutero = useRef<Group>(null);
   const segundero = useRef<Group>(null);
@@ -561,6 +561,31 @@ function Reloj() {
     }
   });
 
+  return (
+    <group>
+      <group ref={horario} position-z={0.025}>
+        <mesh position-y={0.035}>
+          <boxGeometry args={[0.012, 0.075, 0.004]} />
+          <meshStandardMaterial color="#2b2522" />
+        </mesh>
+      </group>
+      <group ref={minutero} position-z={0.027}>
+        <mesh position-y={0.05}>
+          <boxGeometry args={[0.008, 0.105, 0.004]} />
+          <meshStandardMaterial color="#2b2522" />
+        </mesh>
+      </group>
+      <group ref={segundero} position-z={0.029}>
+        <mesh position-y={0.045}>
+          <boxGeometry args={[0.003, 0.115, 0.002]} />
+          <meshStandardMaterial color="#a4452c" />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+function Reloj() {
   return (
     <group>
       <mesh rotation-x={Math.PI / 2}>
@@ -585,24 +610,7 @@ function Reloj() {
           <meshStandardMaterial color="#2b2522" />
         </mesh>
       ))}
-      <group ref={horario} position-z={0.025}>
-        <mesh position-y={0.035}>
-          <boxGeometry args={[0.012, 0.075, 0.004]} />
-          <meshStandardMaterial color="#2b2522" />
-        </mesh>
-      </group>
-      <group ref={minutero} position-z={0.027}>
-        <mesh position-y={0.05}>
-          <boxGeometry args={[0.008, 0.105, 0.004]} />
-          <meshStandardMaterial color="#2b2522" />
-        </mesh>
-      </group>
-      <group ref={segundero} position-z={0.029}>
-        <mesh position-y={0.045}>
-          <boxGeometry args={[0.003, 0.115, 0.002]} />
-          <meshStandardMaterial color="#a4452c" />
-        </mesh>
-      </group>
+      <AgujasReloj />
     </group>
   );
 }
@@ -643,8 +651,19 @@ export function MuebleProcedural({ tipo, color, semilla }: MuebleProceduralProps
       return <Ventana semilla={semilla} />;
     case 'reloj':
       return <Reloj />;
+    case 'aparador':
+    case 'comoda':
+    case 'repisa':
+    case 'puf':
+    case 'espejo':
+    case 'perchero':
+    case 'mecedora':
+    case 'biombo':
+    case 'panel':
+    case 'corcho':
+    case 'lampara-colgante':
     case 'decoracion':
-      // Solo existe como GLB: si no carga, simplemente no se muestra.
+      // Solo existen como GLB: si no carga, simplemente no se muestran.
       return null;
   }
 }

@@ -101,9 +101,10 @@ function Pared({ ancho, alto, posicion, rotacionY, colores }: ParedProps) {
 
 /**
  * Cascarón procedural de la sala (suelo, paredes, techo y lámpara de techo), centrado en el
- * origen. Se usa cuando el escenario no define un GLB de entorno.
+ * origen. Se usa cuando el escenario no define un GLB de entorno. El plafón se omite si el
+ * mobiliario ya trae una lámpara colgante.
  */
-export function Sala({ sala }: { sala: Escena['sala'] }) {
+export function Sala({ sala, plafon = true }: { sala: Escena['sala']; plafon?: boolean }) {
   const { ancho, largo, alto, colores } = sala;
   const texturaSuelo = useMemo(() => {
     const textura = crearTexturaMadera(colores.suelo);
@@ -127,10 +128,12 @@ export function Sala({ sala }: { sala: Escena['sala'] }) {
       </mesh>
 
       {/* Lámpara de techo: disco emisivo, sin luz propia (la aporta la iluminación ambiental). */}
-      <mesh position={[0, alto - 0.03, -0.5]}>
-        <cylinderGeometry args={[0.28, 0.32, 0.05, 32]} />
-        <meshStandardMaterial color="#fff6e8" emissive="#ffe9c7" emissiveIntensity={0.9} />
-      </mesh>
+      {plafon && (
+        <mesh position={[0, alto - 0.03, -0.5]}>
+          <cylinderGeometry args={[0.28, 0.32, 0.05, 32]} />
+          <meshStandardMaterial color="#fff6e8" emissive="#ffe9c7" emissiveIntensity={0.9} />
+        </mesh>
+      )}
 
       <Pared
         ancho={ancho}
