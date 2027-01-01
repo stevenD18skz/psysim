@@ -5,7 +5,7 @@ trabajo en un chat nuevo o con otra persona sin releer toda la conversación.
 
 ## Rediseño 3D y revisión de UI/UX (1 de enero de 2027)
 
-En la rama `feat/rediseno-modelos-3d`, con PR hacia `develop`. El autor dio su visto bueno a los
+Integrado en `develop` (PR #44 y #45); falta llevarlo a `main`. El autor dio su visto bueno a los
 pacientes, a la interfaz y a los 12 consultorios.
 
 - **Modelos propios:** los 12 pacientes, el mobiliario y los objetos se modelaron con Blender
@@ -22,12 +22,15 @@ pacientes, a la interfaz y a los 12 consultorios.
 - **Comprobado:** lint, tipos, formato, 2324 pruebas unitarias y las E2E, incluidas las de IA real y
   las escenas 3D. Las pantallas nuevas se miraron en el navegador a 1366 y 390 px. Varias E2E estaban
   desfasadas desde noviembre y se pusieron al día sin rebajar lo que comprueban.
-- **Falta mirar:** recorrer a mano los consultorios nuevos y medir la fluidez en un portátil sencillo;
-  solo se midió en un equipo con RX 6600.
-- **Intermitente:** la E2E de `presencial` falló una vez de cuatro el 1 de enero (tras el ingreso del
-  estudiante, la página tardó más de 15 s en pasar a `/unirse`). No se reprodujo; causa sin confirmar.
-- **Sin repetir:** las E2E de medición de rendimiento (`rendimiento*`, `medicion-rendimiento`), que
-  piden un equipo sin más carga.
+- **Dependencias al día:** Next 16.5, Three 0.188 y las demás subidas menores; `pnpm audit` queda sin
+  avisos. Playwright sigue en 1.64.1: la 1.66 exige descargar otro navegador.
+- **Rendimiento:** con la GPU de un equipo con RX 6600 y a 1366 × 768, E-01, E-04 y E-09 pasan de
+  180 FPS y cargan en menos de 4 s.
+- **E2E de `presencial` (resuelto):** la espera de 6 a 9 s tras el ingreso no era de PsySim. El
+  Chromium de las pruebas se bloqueaba al desechar la página anterior con la gráfica simulada por
+  software; con la GPU, el mismo paso tarda 0,8 s. En Windows las E2E ya usan la GPU.
+- **Falta mirar:** recorrer a mano los consultorios nuevos y medir la fluidez en un portátil sencillo.
+- **Sin repetir:** `medicion-rendimiento` (los números del documento de grado).
 - **Orquestador:** durante estas pruebas respondió 503 y el paciente contestó con Gemini, el respaldo.
   Conviene revisarlo antes de la próxima demostración.
 - **Decide el autor:** latencias y «Cerrar sesión» en `/resultados` (HU-21), exportación imprimible,

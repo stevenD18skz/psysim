@@ -127,7 +127,9 @@ test.describe('configuración del escenario (Sprint 2)', () => {
     await page.getByRole('combobox', { name: 'Busca al estudiante' }).fill(ESTUDIANTE.codigo);
     await page.getByRole('option', { name: new RegExp(ESTUDIANTE.nombre) }).click();
     await expect(page.getByTestId('estudiante-elegido')).toHaveText(ESTUDIANTE.nombre);
-    await page.getByRole('radio', { name: '1 día' }).check({ force: true });
+    // Se pulsa la píldora visible: el radio está oculto y forzar el clic no espera a que pare la animación.
+    await page.getByText('1 día', { exact: true }).click();
+    await expect(page.getByRole('radio', { name: '1 día' })).toBeChecked();
     await page.getByRole('button', { name: 'Generar código' }).click();
 
     const dialogo = page.getByRole('dialog', { name: /Código listo para/ });
