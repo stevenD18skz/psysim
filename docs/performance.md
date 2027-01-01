@@ -62,6 +62,8 @@ PLAYWRIGHT_BASE_URL=http://localhost:3100 E2E_GPU_REAL=1 E2E_FPS_MINIMO=30 E2E_C
   pnpm exec playwright test e2e/rendimiento.spec.ts --workers=1 --reporter=json
 ```
 
-`E2E_GPU_REAL=1` abre una ventana visible y usa la GPU del equipo. Sin esa variable, el test renderiza
-por software (SwiftShader): sirve de piso en cualquier máquina (13 FPS a 800 × 600), no como medida
-de un computador real. La GPU, los FPS, la carga y los modelos quedan en las anotaciones del test.
+`E2E_GPU_REAL=1` abre una ventana visible, a tamaño de laptop, y usa la GPU del equipo: es la medida
+que vale. Sin esa variable no se abre ventana y el resultado es solo un piso. En Windows esas pruebas
+también usan la GPU; en CI, en otros sistemas o con `E2E_SOFTWARE=1` renderizan por software
+(SwiftShader, 13 FPS a 800 × 600). La GPU, los FPS, la carga y los modelos quedan en las anotaciones
+del test.
