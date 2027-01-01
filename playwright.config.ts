@@ -17,6 +17,13 @@ const urlExterna = process.env.PLAYWRIGHT_BASE_URL || undefined;
 const bypassVercel = process.env.VERCEL_AUTOMATION_BYPASS_SECRET || undefined;
 /** Con `E2E_GPU_REAL=1` abre una ventana y usa la GPU del equipo: para medir FPS reales (HU-28). */
 const gpuReal = process.env.E2E_GPU_REAL === '1';
+/**
+ * En Windows, la GPU del equipo sin abrir ventana. Con SwiftShader, desechar una página podía
+ * bloquear el navegador de 6 a 9 s y agotar el tiempo de pruebas ajenas a la escena (`presencial`).
+ * En CI y en otros sistemas, o con `E2E_SOFTWARE=1`, se renderiza por software.
+ */
+const gpuSinVentana =
+  process.platform === 'win32' && !process.env.CI && process.env.E2E_SOFTWARE !== '1';
 
 export default defineConfig({
   testDir: './e2e',
@@ -57,7 +64,11 @@ export default defineConfig({
               },
             }
           : {
-              launchOptions: { args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] },
+              launchOptions: {
+                args: gpuSinVentana
+                  ? ['--use-angle=d3d11', '--ignore-gpu-blocklist']
+                  : ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
+              },
             }),
       },
     },
