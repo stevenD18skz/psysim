@@ -677,4 +677,23 @@ describe('ConfiguradorSesion', () => {
     await usuario.type(screen.getByLabelText('Buscar un caso'), 'Caso propio 01');
     expect(screen.getByRole('radio', { name: /Caso propio 01/ })).toBeInTheDocument();
   });
+
+  it('envuelve las acciones de casos propios y deja la barra final pegajosa solo desde sm', () => {
+    const { container } = renderizar([E01, PROPIO]);
+    const barra = container.querySelector('[data-tour="config-generar"]');
+    expect(barra).toBeInTheDocument();
+    expect(barra).toHaveClass('sm:sticky');
+    expect(barra).not.toHaveClass('sticky');
+    expect(
+      within(barra as HTMLElement).getByRole('button', { name: /Guardar como mi caso/ })
+    ).toBeInTheDocument();
+    expect(
+      within(barra as HTMLElement).getByRole('button', { name: /Generar código/ })
+    ).toBeInTheDocument();
+
+    const filaAcciones = screen
+      .getByRole('button', { name: 'Eliminar el caso Mi caso de ansiedad' })
+      .closest('div');
+    expect(filaAcciones).toHaveClass('flex-wrap');
+  });
 });

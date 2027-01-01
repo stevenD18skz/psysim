@@ -154,3 +154,9 @@ it('selecciona por teclado una frase después de un emoji y un salto de línea',
     expect.objectContaining({ mensajeId: MENSAJE, inicio: 7, fin: 12 })
   );
 });
+
+it('no repite entradas secundarias al recorrido guiado fuera del encabezado y la invitación', () => {
+  render(<RevisionSesion sesion={detalle} cuentaId={CUENTA} />);
+  expect(screen.queryByRole('button', { name: /¿Cómo anotar frases\?/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Ver cómo anotar frases/ })).not.toBeInTheDocument();
+});

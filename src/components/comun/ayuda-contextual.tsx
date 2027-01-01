@@ -35,7 +35,7 @@ export function AyudaContextual({ etiqueta, texto, className }: AyudaContextualP
               setAbierto(prev => !prev);
             }}
             className={cn(
-              'inline-flex size-5 shrink-0 items-center justify-center rounded-full text-muted-foreground/80 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring focus-visible:outline-solid',
+              "relative inline-flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground/80 transition-colors after:absolute after:-inset-2.5 after:content-[''] hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring focus-visible:outline-solid sm:after:-inset-0.5",
               className
             )}
           >

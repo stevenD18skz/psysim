@@ -80,6 +80,7 @@ export function HeroPlataforma({
         icono={ShieldCheck}
         ariaNavegacion="Administración"
         enlaces={ACCESOS}
+        className="md:hidden"
         estadoDerecha={
           <Link
             href="/admin/ia"
@@ -272,7 +273,7 @@ export function PanelPlataforma({
         <div className="overflow-hidden rounded-2xl border bg-card">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-5 pt-4 pb-3">
             <div className="flex items-center gap-1.5">
-              <h3 className="text-base font-bold tracking-[-0.015em]">Actividad por docente</h3>
+              <h2 className="text-base font-bold tracking-[-0.015em]">Actividad por docente</h2>
               <AyudaContextual
                 etiqueta="Qué muestra Actividad por docente"
                 texto="Cada docente con su grupo: cuántos estudiantes tiene, cuántas prácticas han hecho y cuántas esperan su revisión. Primero quien tiene más pendientes."
@@ -280,7 +281,7 @@ export function PanelPlataforma({
             </div>
             <Link
               href="/admin"
-              className="rounded-md text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
+              className="inline-flex min-h-6 items-center rounded-md text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
             >
               {docentes.length > destacados.length
                 ? `Ver los ${docentes.length} docentes`
@@ -305,7 +306,7 @@ export function PanelPlataforma({
                     <div className="flex min-w-0 items-center gap-1.5">
                       <Link
                         href={`/admin/docentes/${d.id}`}
-                        className="truncate rounded-sm font-semibold underline-offset-4 after:absolute after:inset-0 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
+                        className="truncate rounded-sm leading-6 font-semibold underline-offset-4 after:absolute after:inset-0 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
                       >
                         {d.nombre}
                       </Link>
@@ -362,7 +363,7 @@ export function PanelPlataforma({
       <div className="overflow-hidden rounded-2xl border bg-card">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-5 pt-4 pb-3">
           <div className="flex items-center gap-1.5">
-            <h3 className="text-base font-bold tracking-[-0.015em]">Actividad de estudiantes</h3>
+            <h2 className="text-base font-bold tracking-[-0.015em]">Actividad de estudiantes</h2>
             <AyudaContextual
               etiqueta="Qué muestra Actividad de estudiantes"
               texto="Estudiantes de toda la plataforma: primero quienes practican en este momento y luego los de práctica más reciente."
@@ -375,7 +376,7 @@ export function PanelPlataforma({
           </div>
           <Link
             href="/estudiantes"
-            className="rounded-md text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
+            className="inline-flex min-h-6 items-center rounded-md text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
           >
             {estudiantes.length > estudiantesDestacados.length
               ? `Ver los ${estudiantes.length} estudiantes`
@@ -426,7 +427,7 @@ export function PanelPlataforma({
                     <div className="flex min-w-0 items-baseline gap-2">
                       <Link
                         href={`/estudiantes/${e.id}`}
-                        className="truncate rounded-sm font-semibold underline-offset-4 after:absolute after:inset-0 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
+                        className="truncate rounded-sm leading-6 font-semibold underline-offset-4 after:absolute after:inset-0 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
                       >
                         {e.nombre}
                       </Link>

@@ -77,8 +77,8 @@ export function Indicadores({
         rejilla
           ? 'gap-px bg-border sm:grid-cols-3'
           : filaAmplia
-            ? 'lg:flex lg:divide-x'
-            : 'md:flex md:divide-x',
+            ? 'lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none lg:divide-x'
+            : 'md:auto-cols-fr md:grid-flow-col md:grid-cols-none md:divide-x',
         className
       )}
     >
@@ -93,7 +93,9 @@ export function Indicadores({
             <div
               key={etiqueta}
               className={cn(
-                'flex min-w-0 flex-1 flex-col gap-1 px-4 py-4 transition-colors sm:px-5 sm:py-5',
+                // Etiqueta, valor y detalle comparten filas con las celdas vecinas: si una etiqueta
+                // ocupa dos líneas, los números siguen alineados.
+                'row-span-3 grid min-w-0 grid-rows-subgrid gap-y-1 px-4 py-4 transition-colors sm:px-5 sm:py-5',
                 rejilla
                   ? [
                       // Opaco: un fondo translúcido dejaría ver el color del filete detrás.
@@ -113,28 +115,34 @@ export function Indicadores({
               )}
             >
               <dt className="flex items-start justify-between gap-2 text-sm font-medium text-muted-foreground sm:text-[0.9375rem]">
-                <span className="flex min-w-0 items-center gap-1.5 pt-0.5 leading-snug">
-                  {tono && !esEnVivo && (
-                    <span
-                      aria-hidden
-                      className={cn('size-1.5 shrink-0 rounded-full', CLASE_TONO[tono].punto)}
-                    />
-                  )}
-                  <span>{etiqueta}</span>
+                <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-0.5 pt-0.5 leading-snug sm:flex-nowrap">
+                  {tono &&
+                    (esEnVivo ? (
+                      <IndicadorEnVivo
+                        animado={tono === 'activo'}
+                        className="size-3.5 shrink-0 text-salvia-oscuro sm:hidden"
+                      />
+                    ) : (
+                      <span
+                        aria-hidden
+                        className={cn('size-1.5 shrink-0 rounded-full', CLASE_TONO[tono].punto)}
+                      />
+                    ))}
+                  <span className="min-w-0 break-words">{etiqueta}</span>
                   {ayuda && <AyudaContextual etiqueta={`Qué es ${etiqueta}`} texto={ayuda} />}
                 </span>
                 {Icono && (
                   <span
                     aria-hidden
                     className={cn(
-                      'flex size-7 shrink-0 items-center justify-center rounded-lg sm:size-8',
+                      'hidden size-8 shrink-0 items-center justify-center rounded-lg sm:flex',
                       tono ? CLASE_TONO[tono].cajaIcono : 'bg-muted/75 text-muted-foreground'
                     )}
                   >
                     {esEnVivo ? (
-                      <IndicadorEnVivo animado={tono === 'activo'} className="size-3.5 sm:size-4" />
+                      <IndicadorEnVivo animado={tono === 'activo'} className="size-4" />
                     ) : (
-                      <Icono className="size-3.5 sm:size-4" />
+                      <Icono className="size-4" />
                     )}
                   </span>
                 )}

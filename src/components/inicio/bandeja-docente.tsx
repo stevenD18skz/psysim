@@ -1,11 +1,10 @@
-import { ArrowRight, Check, CheckCircle2, Clock3, KeyRound, Users } from 'lucide-react';
+import { ArrowRight, Check, CheckCircle2, Clock3, Users } from 'lucide-react';
 import { type Route } from 'next';
 import Link from 'next/link';
 
 import { BarraCodigoPendiente } from '@/components/asignaciones/anular-codigo';
 import { CodigoCaso } from '@/components/casos/codigo-caso';
 import { AyudaContextual } from '@/components/comun/ayuda-contextual';
-import { ControlCitado } from '@/components/comun/control-citado';
 import { EstadoVacio } from '@/components/comun/estado-vacio';
 import { IndicadorEnVivo } from '@/components/comun/indicador-en-vivo';
 import { ListaPaginada } from '@/components/inicio/lista-paginada';
@@ -62,10 +61,6 @@ interface BandejaDocenteProps {
   disposicion: 'columnas' | 'riel';
 }
 
-function IconoEnVivoReposo({ className }: { className?: string }) {
-  return <IndicadorEnVivo animado={false} className={className} />;
-}
-
 /**
  * Lo que espera la acción del docente: prácticas por revisar, quién practica ahora y los códigos
  * que nadie ha usado. En la vista de docente (`columnas`) muestra además su grupo de estudiantes,
@@ -97,7 +92,7 @@ export function BandejaDocente({
       cantidad={porRevisar.length}
       tono="pendiente"
       compacto={enRiel}
-      ayuda="Prácticas terminadas (o interrumpidas con al menos 3 intervenciones) donde el estudiante espera tus comentarios y tu nota. Van de la que más espera a la más reciente."
+      ayuda="Prácticas terminadas, o interrumpidas con al menos 1 intervención, donde el estudiante espera tus comentarios y tu nota. Van de la que más espera a la más reciente."
       enlace={
         porRevisar.length > 0
           ? { href: '/sesiones', texto: 'Ver todas' }
@@ -147,16 +142,9 @@ export function BandejaDocente({
           : undefined
       }
       vacio={
-        <EstadoVacio
-          variante="compacto"
-          icono={IconoEnVivoReposo}
-          titulo="Consultorio en pausa"
-          descripcion={
-            enRiel
-              ? 'Ninguno de tus estudiantes está conversando ahora. Se actualiza cada 30 s.'
-              : 'Nadie está practicando en este momento. Verás las entrevistas en vivo apenas entren.'
-          }
-        />
+        <p className="border-t px-5 py-3 text-sm text-muted-foreground">
+          Nadie en el consultorio ahora. Se actualiza cada 30&nbsp;s.
+        </p>
       }
     >
       <ListaPaginada
@@ -185,29 +173,15 @@ export function BandejaDocente({
         codigos.length > porPaginaCodigos ? { href: '/estudiantes', texto: 'Ver todos' } : undefined
       }
       vacio={
-        <EstadoVacio
-          variante="compacto"
-          icono={KeyRound}
-          titulo="Sin códigos pendientes"
-          descripcion={
-            enRiel ? (
-              'Los códigos vigentes que generes para tu grupo aparecerán aquí hasta que entren.'
-            ) : (
-              <>
-                Los códigos que generes en <ControlCitado>Asignar práctica</ControlCitado>{' '}
-                aparecerán aquí hasta que tus estudiantes entren.
-              </>
-            )
-          }
-          accion={
-            <Button asChild size="sm" variant="outline">
-              <Link href="/configuracion">
-                Asignar práctica
-                <ArrowRight aria-hidden />
-              </Link>
-            </Button>
-          }
-        />
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t px-5 py-3">
+          <p className="text-sm text-muted-foreground">Sin códigos pendientes por usar.</p>
+          <Button asChild size="sm" variant="outline" className="shrink-0">
+            <Link href="/configuracion">
+              Asignar práctica
+              <ArrowRight aria-hidden />
+            </Link>
+          </Button>
+        </div>
       }
     >
       <ListaPaginada
@@ -368,7 +342,7 @@ function Bloque({
         {enlace && (
           <Link
             href={enlace.href}
-            className="ml-auto rounded-md text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
+            className="ml-auto inline-flex min-h-6 items-center rounded-md text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
           >
             {enlace.texto}
           </Link>
@@ -401,7 +375,7 @@ function FilaPorRevisar({
       <div className="flex items-baseline justify-between gap-2.5">
         <Link
           href={`/sesiones/${sesion.id}`}
-          className="min-w-0 flex-1 truncate rounded-sm font-semibold underline-offset-4 after:absolute after:inset-0 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
+          className="min-w-0 flex-1 truncate rounded-sm leading-6 font-semibold underline-offset-4 after:absolute after:inset-0 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
         >
           {sesion.estudiante.nombre}
           <span className="sr-only">
@@ -482,7 +456,7 @@ function FilaPracticando({
           <IndicadorEnVivo className="size-3.5 shrink-0 text-salvia-oscuro" />
           <Link
             href={`/sesiones/${sesion.id}`}
-            className="truncate rounded-sm underline-offset-4 after:absolute after:inset-0 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
+            className="truncate rounded-sm leading-6 underline-offset-4 after:absolute after:inset-0 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
           >
             {sesion.estudiante.nombre}
             <span className="sr-only">, {sesion.escenario.titulo}, ver estado en curso</span>
@@ -620,7 +594,7 @@ function BloqueEstudiantesDocente({
         />
         <Link
           href="/estudiantes"
-          className="ml-auto rounded-md text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
+          className="ml-auto inline-flex min-h-6 items-center rounded-md text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
         >
           {total > visibles.length ? `Ver los ${total}` : 'Ir a Estudiantes'}
         </Link>
@@ -665,7 +639,7 @@ function BloqueEstudiantesDocente({
                   <div className="flex min-w-0 items-baseline gap-2">
                     <Link
                       href={`/estudiantes/${e.id}`}
-                      className="truncate rounded-sm font-semibold underline-offset-4 after:absolute after:inset-0 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
+                      className="truncate rounded-sm leading-6 font-semibold underline-offset-4 after:absolute after:inset-0 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
                     >
                       {e.nombre}
                     </Link>
@@ -740,7 +714,7 @@ function BloqueRevisadas({ sesiones, ahora }: { sesiones: SesionDocente[]; ahora
         </h2>
         <Link
           href="/sesiones?vista=publicadas"
-          className="ml-auto rounded-md text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
+          className="ml-auto inline-flex min-h-6 items-center rounded-md text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
         >
           Ver historial
         </Link>
@@ -757,7 +731,7 @@ function BloqueRevisadas({ sesiones, ahora }: { sesiones: SesionDocente[]; ahora
               <div className="flex min-w-0 flex-col gap-0.5">
                 <Link
                   href={`/sesiones/${s.id}`}
-                  className="truncate rounded-sm font-semibold underline-offset-4 after:absolute after:inset-0 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
+                  className="truncate rounded-sm leading-6 font-semibold underline-offset-4 after:absolute after:inset-0 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
                 >
                   {s.estudiante.nombre}
                 </Link>
@@ -804,7 +778,7 @@ function BloqueCasosPracticados({ grupos }: { grupos: ResumenGrupo[] }) {
         </h2>
         <Link
           href="/configuracion/casos"
-          className="ml-auto rounded-md text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
+          className="ml-auto inline-flex min-h-6 items-center rounded-md text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
         >
           Ver casos
         </Link>
@@ -818,7 +792,7 @@ function BloqueCasosPracticados({ grupos }: { grupos: ResumenGrupo[] }) {
             <div className="flex items-center justify-between gap-2">
               <Link
                 href={`/sesiones?caso=${encodeURIComponent(grupo.clave)}`}
-                className="flex min-w-0 items-center gap-2 rounded-sm font-semibold underline-offset-4 after:absolute after:inset-0 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
+                className="flex min-h-6 min-w-0 items-center gap-2 rounded-sm font-semibold underline-offset-4 after:absolute after:inset-0 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
               >
                 <CodigoCaso
                   codigo={grupo.clave}

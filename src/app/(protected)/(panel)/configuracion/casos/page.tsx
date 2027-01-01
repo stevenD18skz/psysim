@@ -109,7 +109,7 @@ export default async function CasosPage({ searchParams }: PageProps<'/configurac
             </div>
             <Link
               href="/configuracion"
-              className="inline-flex items-center gap-1.5 font-medium text-laton-texto transition-colors hover:text-lino focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-laton-texto focus-visible:outline-solid"
+              className="inline-flex min-h-6 items-center gap-1.5 font-medium text-laton-texto transition-colors hover:text-lino focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-laton-texto focus-visible:outline-solid"
             >
               Ir a Asignar práctica
               <ArrowRight className="size-3.5" aria-hidden />

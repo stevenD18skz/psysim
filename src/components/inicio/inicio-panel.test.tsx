@@ -1,8 +1,11 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { GraduationCap } from 'lucide-react';
+
 import { IndicadorEnVivo } from '@/components/comun/indicador-en-vivo';
 import { BandejaDocente } from '@/components/inicio/bandeja-docente';
+import { BarraSubHero } from '@/components/inicio/marco-hero';
 import { PanelPlataforma } from '@/components/inicio/panel-plataforma';
 import { ResumenOrquestador } from '@/components/inicio/resumen-orquestador';
 import { InsigniaEstado } from '@/components/sesiones/insignia-estado';
@@ -231,6 +234,46 @@ describe('BandejaDocente (reorganización, vencimientos y paginación ante 20 í
 
     const seccionCodigos = screen.getByRole('region', { name: 'Códigos sin usar' });
     expect(within(seccionCodigos).getByText('1–3 de 20 códigos')).toBeInTheDocument();
+  });
+
+  it('muestra Practicando ahora y Códigos sin usar en una línea cuando están en cero y conserva Asignar práctica', () => {
+    render(
+      <BandejaDocente
+        porRevisar={[]}
+        practicando={[]}
+        codigos={[]}
+        ahora={AHORA}
+        disposicion="columnas"
+      />
+    );
+
+    const seccionPracticando = screen.getByRole('region', { name: 'Practicando ahora' });
+    expect(within(seccionPracticando).getByText(/Nadie en el consultorio ahora/)).toBeVisible();
+    expect(within(seccionPracticando).queryByText('Consultorio en pausa')).not.toBeInTheDocument();
+
+    const seccionCodigos = screen.getByRole('region', { name: 'Códigos sin usar' });
+    expect(within(seccionCodigos).getByText('Sin códigos pendientes por usar.')).toBeVisible();
+    expect(within(seccionCodigos).getByRole('link', { name: /Asignar práctica/ })).toHaveAttribute(
+      'href',
+      '/configuracion'
+    );
+  });
+});
+
+describe('BarraSubHero', () => {
+  it('permite ocultarla en escritorio conservando los accesos en móvil', () => {
+    const { container } = render(
+      <BarraSubHero
+        tituloId="sub-movil"
+        titulo="Tu grupo"
+        icono={GraduationCap}
+        ariaNavegacion="Secciones"
+        enlaces={[{ href: '/sesiones', texto: 'Revisiones' }]}
+        className="md:hidden"
+      />
+    );
+    expect(container.firstElementChild).toHaveClass('md:hidden');
+    expect(screen.getByRole('link', { name: 'Revisiones' })).toHaveAttribute('href', '/sesiones');
   });
 });
 

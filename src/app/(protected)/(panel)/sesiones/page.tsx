@@ -6,6 +6,7 @@ import {
   Clock3,
   Download,
   MessageSquareQuote,
+  MessageSquareText,
   SearchX,
   Users,
   Zap,
@@ -41,7 +42,12 @@ import {
   paginar,
   PERIODOS,
 } from '@/lib/listas';
-import { duracionSesion, estadoVisibleSesion, estaPorRevisar } from '@/lib/sesiones/estados';
+import {
+  accionRevisionDocente,
+  duracionSesion,
+  estadoVisibleSesion,
+  estaPorRevisar,
+} from '@/lib/sesiones/estados';
 import { obtenerSesionesDelDocente } from '@/lib/sesiones/queries';
 import {
   AGRUPACIONES,
@@ -142,7 +148,7 @@ export default async function RevisionesPage({ searchParams }: PageProps<'/sesio
           <PistaSegmentada
             elemento="nav"
             aria-label="Filtrar por estado"
-            className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5"
+            className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap"
             claseIndicador="rounded-lg border border-sidebar-border bg-sidebar-accent"
           >
             {VISTAS.map(v => {
@@ -154,7 +160,7 @@ export default async function RevisionesPage({ searchParams }: PageProps<'/sesio
                   scroll={false}
                   aria-current={activa ? 'page' : undefined}
                   className={cn(
-                    'flex h-10 shrink-0 items-center gap-2 rounded-lg px-3.5 text-sm font-medium transition-colors duration-300 ease-salida focus-visible:ring-2 focus-visible:ring-laton-texto focus-visible:outline-hidden',
+                    'flex min-h-11 items-center justify-between gap-2 rounded-lg px-3.5 text-sm font-medium transition-colors duration-300 ease-salida focus-visible:ring-2 focus-visible:ring-laton-texto focus-visible:outline-hidden sm:h-10 sm:min-h-0 sm:shrink-0 sm:justify-start',
                     activa
                       ? 'border border-sidebar-border bg-sidebar-accent text-lino'
                       : 'text-sidebar-muted hover:bg-sidebar-accent/45 hover:text-sidebar-foreground'
@@ -314,22 +320,13 @@ function VistaLista({
   );
 }
 
-/** Texto de la acción según el estado de la práctica. */
-function accionDe(sesion: SesionDocente): string {
-  if (sesion.estado === 'en_curso') return 'Ver estado';
-  if (sesion.retroalimentacion?.publicada) return 'Ver revisión';
-  if (sesion.retroalimentacion) return 'Continuar revisión';
-  if (sesion.estado === 'interrumpida' && !sesion.comenzada) return 'Ver detalle';
-  return 'Revisar';
-}
-
 function FilaRevision({ sesion, ahora }: { sesion: SesionDocente; ahora: Date }) {
   const estado = estadoVisibleSesion(sesion, 'docente', {
     ultimaActividad: sesion.ultimaActividad,
   });
   const duracion = duracionSesion(sesion);
   const publicada = sesion.retroalimentacion?.publicada ?? false;
-  const { esperaDias, corta } = senalesRevision(sesion, ahora);
+  const { esperaDias, duracionCorta, pocasIntervenciones } = senalesRevision(sesion, ahora);
   const referenciaTiempo = sesion.fin ?? sesion.inicio;
   const haceCuanto = tiempoRelativo(referenciaTiempo, ahora);
   const etiquetaInterrupcion =
@@ -348,7 +345,7 @@ function FilaRevision({ sesion, ahora }: { sesion: SesionDocente; ahora: Date })
         : `${sesion.intervenciones} intervenciones`
       : null;
 
-  const requiereRevision = !publicada && sesion.estado !== 'en_curso' && sesion.comenzada;
+  const requiereRevision = estaPorRevisar(sesion);
 
   return (
     // Columnas con anchos fijos para Nota y Acción: ningún estado desplaza las columnas vecinas.
@@ -376,7 +373,6 @@ function FilaRevision({ sesion, ahora }: { sesion: SesionDocente; ahora: Date })
           >
             {haceCuanto}
           </span>
-          <span aria-hidden>·</span>
           <span className="text-xs tabular-nums">{formatearFechaHora(sesion.inicio)}</span>
         </span>
       </div>
@@ -390,7 +386,7 @@ function FilaRevision({ sesion, ahora }: { sesion: SesionDocente; ahora: Date })
             {etiquetaInterrupcion && <span>{etiquetaInterrupcion}</span>}
           </span>
         )}
-        {((esperaDias !== null && esperaDias >= 1) || corta) && (
+        {((esperaDias !== null && esperaDias >= 1) || duracionCorta || pocasIntervenciones) && (
           <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs font-medium">
             {esperaDias !== null && esperaDias >= 1 && (
               <span
@@ -403,10 +399,16 @@ function FilaRevision({ sesion, ahora }: { sesion: SesionDocente; ahora: Date })
                 Espera {esperaDias === 1 ? '1 día' : `${esperaDias} días`}
               </span>
             )}
-            {corta && (
+            {duracionCorta && (
               <span className="inline-flex items-center gap-1 text-muted-foreground">
                 <Zap className="size-3.5" aria-hidden />
-                Muy corta
+                Menos de 3 minutos
+              </span>
+            )}
+            {pocasIntervenciones && (
+              <span className="inline-flex items-center gap-1 text-muted-foreground">
+                <MessageSquareText className="size-3.5" aria-hidden />
+                Pocas intervenciones
               </span>
             )}
           </span>
@@ -436,13 +438,13 @@ function FilaRevision({ sesion, ahora }: { sesion: SesionDocente; ahora: Date })
           <Link
             href={`/sesiones/${sesion.id}`}
             className={cn(
-              'inline-flex w-fit items-center gap-1.5 rounded-md text-sm whitespace-nowrap underline-offset-4 after:absolute after:inset-0 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid',
+              'inline-flex min-h-6 w-fit items-center gap-1.5 rounded-md text-sm whitespace-nowrap underline-offset-4 after:absolute after:inset-0 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid',
               requiereRevision
                 ? 'font-semibold text-foreground'
                 : 'font-medium text-muted-foreground group-hover:text-foreground'
             )}
           >
-            {accionDe(sesion)}
+            {accionRevisionDocente(sesion)}
             <span className="sr-only">
               : {sesion.estudiante.nombre}, {sesion.escenario.titulo}
             </span>
@@ -601,7 +603,7 @@ function FilaCompacta({
   });
   const publicada = sesion.retroalimentacion?.publicada ?? false;
   const haceCuanto = tiempoRelativo(sesion.fin ?? sesion.inicio, ahora);
-  const requiereRevision = !publicada && sesion.estado !== 'en_curso' && sesion.comenzada;
+  const requiereRevision = estaPorRevisar(sesion);
 
   return (
     <li
@@ -656,13 +658,13 @@ function FilaCompacta({
           <Link
             href={`/sesiones/${sesion.id}`}
             className={cn(
-              'inline-flex items-center gap-1 rounded-md whitespace-nowrap underline-offset-4 after:absolute after:inset-0 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid',
+              'inline-flex min-h-6 items-center gap-1 rounded-md whitespace-nowrap underline-offset-4 after:absolute after:inset-0 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid',
               requiereRevision
                 ? 'font-semibold text-foreground'
                 : 'font-medium text-muted-foreground group-hover:text-foreground'
             )}
           >
-            {accionDe(sesion)}
+            {accionRevisionDocente(sesion)}
             <span className="sr-only">
               : {sesion.estudiante.nombre}, {sesion.escenario.titulo}
             </span>
@@ -853,7 +855,7 @@ function EstadoVacioRevisiones({
     claseIcono = 'bg-salvia-suave text-salvia-oscuro';
     titulo = 'Estás al día: no tienes prácticas por revisar';
     descripcion =
-      'Cuando un estudiante termine una entrevista (o alcance al menos 3 intervenciones), aparecerá aquí lista para que comentes sus frases.';
+      'Cuando un estudiante termine una entrevista, o deje al menos 1 intervención antes de cerrarse, aparecerá aquí lista para que comentes sus frases.';
   } else if (vista === 'publicadas') {
     Icono = MessageSquareQuote;
     claseIcono = 'bg-muted text-salvia-oscuro';

@@ -98,7 +98,7 @@ export default async function SesionPage({ params }: PageProps<'/sesiones/[id]'>
               </h2>
               <p className="text-muted-foreground">
                 {sesion.comenzada
-                  ? `${sesion.estudiante.nombre} está conversando con el paciente desde las ${formatearHora(sesion.inicio)}. Podrás leer la conversación cuando termine.`
+                  ? `${sesion.estudiante.nombre} está conversando con el paciente desde las ${formatearHora(sesion.inicio)} Podrás leer la conversación cuando termine.`
                   : `${sesion.estudiante.nombre} usó el código y aún no empieza.`}{' '}
                 Esta página se actualiza sola.
               </p>

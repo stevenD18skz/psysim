@@ -437,12 +437,16 @@
 }
 
 /* Control segmentado (`PistaSegmentada`): cuando el indicador deslizante ya está colocado, el
-   fondo propio de la opción activa sobra; sin JavaScript, o antes de medir, es el que se ve. */
+   fondo propio de la opción activa sobra; sin JavaScript, o antes de medir, es el que se ve. La
+   sombra se respeta con el foco del teclado: el anillo de Tailwind es una `box-shadow`. */
 [data-pista][data-listo]
   > :is([aria-pressed='true'], [aria-current='page'], [aria-selected='true']) {
   background-color: transparent;
   border-color: transparent;
-  box-shadow: none;
+
+  &:not(:focus-visible) {
+    box-shadow: none;
+  }
 }
 
 /* Doherty (< 400 ms): sin el retraso táctil de 300 ms al tocar controles; el zoom con dos dedos

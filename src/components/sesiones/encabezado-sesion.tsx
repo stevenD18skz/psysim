@@ -191,7 +191,9 @@ export function EncabezadoSesion({
             </span>
             {sesion.npc.edad > 0 && `, ${sesion.npc.edad} años`}
           </span>
-          <span aria-hidden>·</span>
+          <span aria-hidden className="max-sm:hidden">
+            ·
+          </span>
           <span>
             {para === 'estudiante' ? 'Competencia que practicaste' : 'Competencia'}:{' '}
             {sesion.escenario.competenciaCentral}

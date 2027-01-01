@@ -59,7 +59,7 @@ export function mensajeParaEstudiante(
     '',
     'Entra con el botón Continuar con Google y tu correo @correounivalle.edu.co.',
     '',
-    `El código ${datos.codigo} es de un solo uso y vence el ${formatearFechaHora(datos.expiraEn)}.`,
+    `El código ${datos.codigo} es de un solo uso y vence el ${formatearFechaHora(datos.expiraEn)}`,
     'Cuando lo uses, empieza enseguida: si pasan 10 minutos sin actividad, la práctica se cierra y el código deja de servir.',
   ].join('\n');
 }
@@ -120,7 +120,7 @@ export function CodigoGenerado({
               </DialogTitle>
               <DialogDescription>
                 Sirve una sola vez, solo con la cuenta de {primerNombre}, hasta el{' '}
-                {formatearFechaHora(datos.expiraEn)}.
+                {formatearFechaHora(datos.expiraEn)}
               </DialogDescription>
             </div>
           </div>

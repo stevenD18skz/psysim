@@ -1,6 +1,5 @@
 import { GraduationCap, KeyRound, MessageSquareText, MonitorPlay, UsersRound } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
 import { IndicadorEnVivo } from '@/components/comun/indicador-en-vivo';
@@ -121,7 +120,7 @@ export default async function InicioPage() {
             : 'Esperan tu retroalimentación',
       tono: porRevisar.length > 0 ? 'atencion' : undefined,
       ayuda:
-        'Prácticas terminadas, o con al menos 3 intervenciones del estudiante, que aún no tienen tu retroalimentación publicada.',
+        'Prácticas terminadas, o interrumpidas con al menos 1 intervención del estudiante, que aún no tienen tu retroalimentación publicada.',
     },
     {
       icono: IndicadorEnVivo,
@@ -242,23 +241,7 @@ export default async function InicioPage() {
         <IndicadorEnVivo className="size-3.5 shrink-0 text-salvia" />
         {plural(practicando.length, 'practicando ahora', 'practicando ahora')}
       </a>
-    ) : porRevisar.length > 0 ? (
-      <Link
-        href="/sesiones"
-        className="inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full border border-sidebar-border bg-sidebar-accent px-3 py-1 text-xs font-medium whitespace-nowrap text-laton-texto transition-colors hover:border-laton/60 hover:text-sidebar-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
-      >
-        <MessageSquareText className="size-3.5 shrink-0" aria-hidden />
-        {plural(porRevisar.length, 'práctica por revisar', 'prácticas por revisar')}
-      </Link>
-    ) : (
-      <Link
-        href="/estudiantes"
-        className="inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full border border-sidebar-border bg-sidebar-accent px-3 py-1 text-xs font-medium whitespace-nowrap text-laton-texto transition-colors hover:border-laton/60 hover:text-sidebar-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
-      >
-        <UsersRound className="size-3.5 shrink-0" aria-hidden />
-        {plural(grupoDocente.length, 'estudiante en tu grupo', 'estudiantes en tu grupo')}
-      </Link>
-    );
+    ) : undefined;
 
   return (
     <div className="@container/inicio flex flex-1 flex-col">
@@ -279,6 +262,7 @@ export default async function InicioPage() {
           ariaNavegacion="Secciones de trabajo"
           enlaces={enlacesDocente}
           estadoDerecha={estadoGrupo}
+          className="md:hidden"
         />
       </MarcoHeroInicio>
       {/* La franja de métricas sube sobre la madera para destacar el estado del grupo hoy. */}

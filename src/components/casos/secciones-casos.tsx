@@ -89,6 +89,10 @@ export function SeccionesCasos({
             : 'motion-safe:slide-in-from-right-4'
         )}
       >
+        {/* Las tarjetas llevan `h3`: sin este título, el lector de pantalla saltaría del `h1` a ellas. */}
+        <h2 className="sr-only">
+          {seccion === 'propios' ? 'Lista de mis casos' : 'Lista de casos predefinidos'}
+        </h2>
         {seccion === 'propios' ? (
           <>
             <BibliotecaCasos casos={resultado.visibles} uso={uso} vacio={vacioPropios} />

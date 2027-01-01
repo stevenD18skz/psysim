@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  Compass,
   Highlighter,
   Loader2,
   MessageSquareOff,
@@ -26,10 +25,7 @@ import {
   irAMarca,
 } from '@/components/retroalimentacion/ancla';
 import { FormularioRetroalimentacion } from '@/components/retroalimentacion/formulario-retroalimentacion';
-import {
-  ID_RECORRIDO_REVISION,
-  RecorridoRevisionPractica,
-} from '@/components/retroalimentacion/recorrido-revision';
+import { RecorridoRevisionPractica } from '@/components/retroalimentacion/recorrido-revision';
 import { SelectorFragmento } from '@/components/retroalimentacion/selector-fragmento';
 import { IntentoReformulado } from '@/components/sesiones/intento-reformulado';
 import {
@@ -41,7 +37,6 @@ import { Button } from '@/components/ui/button';
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
 import { Textarea } from '@/components/ui/textarea';
 import { useRespaldoRevision } from '@/hooks/use-respaldo-revision';
-import { dispararRecorrido } from '@/lib/ayuda/recorridos';
 import {
   actualizarAnotacion,
   crearAnotacion,
@@ -425,17 +420,6 @@ export function RevisionSesion({
                 </span>
               )}
             </div>
-
-            {sesion.mensajes.length > 0 && (
-              <button
-                type="button"
-                onClick={() => dispararRecorrido(ID_RECORRIDO_REVISION, 0)}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
-              >
-                <Compass className="size-3.5 shrink-0" aria-hidden />
-                ¿Cómo anotar frases?
-              </button>
-            )}
           </div>
 
           {sesion.mensajes.length === 0 && sesion.intentos.length === 0 ? (
@@ -735,19 +719,6 @@ export function RevisionSesion({
                   tono="ambar"
                   titulo="Sin frases comentadas aún"
                   descripcion={`Selecciona texto en las intervenciones de ${nombreEstudiante} para subrayar y dejar un comentario puntual.`}
-                  accion={
-                    sesion.mensajes.length > 0 ? (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => dispararRecorrido(ID_RECORRIDO_REVISION, 0)}
-                      >
-                        <Compass aria-hidden />
-                        Ver cómo anotar frases
-                      </Button>
-                    ) : undefined
-                  }
                 />
               </div>
             ) : (

@@ -21,7 +21,7 @@ export function BotonSeccion({
       aria-pressed={activa}
       onClick={onClick}
       className={cn(
-        'inline-flex h-9 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold transition-[background-color,color,box-shadow] duration-[380ms] ease-deslizar focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring focus-visible:outline-solid',
+        'inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-left text-sm font-semibold transition-[background-color,color,box-shadow] duration-[380ms] ease-deslizar focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring focus-visible:outline-solid sm:min-h-9 sm:gap-2 sm:px-3.5',
         activa ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'
       )}
     >

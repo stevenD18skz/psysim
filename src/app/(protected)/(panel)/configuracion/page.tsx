@@ -63,7 +63,7 @@ export default async function ConfiguracionPage({ searchParams }: PageProps<'/co
                   ? ` (${totalPropios} ${totalPropios === 1 ? 'propio' : 'propios'})`
                   : ''}
               </span>
-              <span aria-hidden className="text-sidebar-border">
+              <span aria-hidden className="text-sidebar-border max-sm:hidden">
                 ·
               </span>
               <span>
@@ -75,7 +75,7 @@ export default async function ConfiguracionPage({ searchParams }: PageProps<'/co
             </div>
             <Link
               href="/configuracion/casos/nuevo"
-              className="inline-flex items-center gap-1.5 font-medium text-laton-texto transition-colors hover:text-lino focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-laton-texto focus-visible:outline-solid"
+              className="inline-flex min-h-6 items-center gap-1.5 font-medium text-laton-texto transition-colors hover:text-lino focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-laton-texto focus-visible:outline-solid"
             >
               Crear caso nuevo
               <ArrowRight className="size-3.5" aria-hidden />
