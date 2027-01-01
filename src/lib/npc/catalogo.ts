@@ -2,8 +2,8 @@ import { type Voz } from '@/lib/audio/voz';
 
 /**
  * Personajes 3D (NPC) disponibles. Cada uno es un GLB en `public/models/personajes/` con el mismo
- * esqueleto y las 13 animaciones de `acciones.ts`. Los seis originales vienen de los prototipos
- * de Claude Design; las variantes se generan con `scripts/generar-personajes.mjs`.
+ * esqueleto y las 13 animaciones de `acciones.ts`. Se modelan con `scripts/blender/` (ver
+ * `docs/personajes-3d.md`).
  * Los usan el laboratorio y, como pacientes, las escenas de la simulación (campo
  * `npc.personaje` del JSON de escena).
  *
@@ -33,7 +33,7 @@ export const CATALOGO_NPC = [
     nombre: 'Tomás',
     archivo: 'npc_tomas.glb',
     color: '#416180',
-    descripcion: 'Hombre joven con gorro de lana y bufanda',
+    descripcion: 'Hombre de 34 años con barba corta, gafas y camisa azul clara',
     voz: { tono: 150, ritmo: 1 },
   },
   {
@@ -41,7 +41,7 @@ export const CATALOGO_NPC = [
     nombre: 'Ernesto',
     archivo: 'npc_ernesto.glb',
     color: '#6b5d52',
-    descripcion: 'Hombre mayor con barba blanca, gorra y chaleco',
+    descripcion: 'Hombre mayor calvo, con barba blanca, gafas y chaleco café',
     voz: { tono: 115, ritmo: 0.85 },
   },
   {
@@ -49,7 +49,7 @@ export const CATALOGO_NPC = [
     nombre: 'Leo',
     archivo: 'npc_leo.glb',
     color: '#c0714f',
-    descripcion: 'Estudiante joven con buzo verde y morral',
+    descripcion: 'Estudiante joven de cabello despeinado con buzo verde',
     voz: { tono: 165, ritmo: 1.1 },
   },
   {
@@ -57,7 +57,7 @@ export const CATALOGO_NPC = [
     nombre: 'Lucía',
     archivo: 'npc_lucia.glb',
     color: '#7f9a86',
-    descripcion: 'Mujer joven pelirroja con suéter amarillo',
+    descripcion: 'Mujer joven de cabello recogido con saco morado y camiseta clara',
     voz: { tono: 255, ritmo: 1.05 },
   },
   {
@@ -65,7 +65,7 @@ export const CATALOGO_NPC = [
     nombre: 'Marina',
     archivo: 'npc_marina.glb',
     color: '#5980a6',
-    descripcion: 'Mujer adulta con pañoleta y delantal',
+    descripcion: 'Mujer de 35 años de cabello largo castaño con chaqueta terracota',
     voz: { tono: 225, ritmo: 1 },
   },
   {
@@ -73,7 +73,7 @@ export const CATALOGO_NPC = [
     nombre: 'Rosa',
     archivo: 'npc_rosa.glb',
     color: '#b5835a',
-    descripcion: 'Mujer mayor de cabello cano, gafas y chal',
+    descripcion: 'Mujer mayor de cabello cano corto, gafas y saco azul',
     voz: { tono: 200, ritmo: 0.9 },
   },
   {
@@ -89,7 +89,7 @@ export const CATALOGO_NPC = [
     nombre: 'Hernán',
     archivo: 'npc_hernan.glb',
     color: '#80404d',
-    descripcion: 'Hombre de mediana edad con entradas, canas, bigote y polo vinotinto',
+    descripcion: 'Hombre de mediana edad con entradas, bigote y polo vinotinto',
     voz: { tono: 130, ritmo: 0.95 },
   },
   {
@@ -105,7 +105,7 @@ export const CATALOGO_NPC = [
     nombre: 'Sara',
     archivo: 'npc_sara.glb',
     color: '#9b84b3',
-    descripcion: 'Adolescente con coleta, buzo lila de manga larga y pantalón azul',
+    descripcion: 'Adolescente con coleta, buzo lila con capucha y pantalón azul',
     voz: { tono: 245, ritmo: 1.03 },
   },
   {

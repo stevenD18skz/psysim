@@ -12,7 +12,7 @@ import { buscarModeloNpc, CATALOGO_NPC, urlModeloNpc } from './catalogo';
 import { POSES_BRAZOS } from './poses-gestos';
 import { type GestoProcedural, METADATOS_GESTOS } from './repertorio-gestos';
 
-const SENTADO: OpcionesAnimador = { postura: 'sentado', alturaAsiento: 0.56 };
+const SENTADO: OpcionesAnimador = { postura: 'sentado', alturaAsiento: 0.48 };
 const FRENTE = new Vector3(0, 1.25, 1.7);
 const GESTOS_DE_BRAZOS = Object.keys(POSES_BRAZOS) as GestoProcedural[];
 const HUESOS_BRAZO = ['upperArm_L', 'foreArm_L', 'hand_L', 'upperArm_R', 'foreArm_R', 'hand_R'];

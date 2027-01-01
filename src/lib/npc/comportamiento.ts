@@ -63,29 +63,33 @@ export interface Expresion {
   rubor: number;
   /** Ojos húmedos, con más brillo (0–1). */
   ojosHumedos: number;
+  /** Lágrimas que bajan por las mejillas (0–1). */
+  lagrimas: number;
 }
 
 export const EXPRESION_NEUTRA: Readonly<Expresion> = {
   cabeceo: 0,
   ladeo: 0,
   encorvado: 0,
-  apertura: 1,
+  apertura: 0.93,
   periodoRespiracion: 4.2,
   amplitudRespiracion: 0.02,
   inquietud: 0,
   contactoVisual: 0.85,
   habla: 0,
-  cejaAltura: 0,
-  cejaInclinacion: 0,
+  // Una cara en reposo amable y algo asimétrica: del todo recta se lee como ausente.
+  cejaAltura: 0.12,
+  cejaInclinacion: -0.3,
   cejaJuntar: 0,
-  cejaAsimetria: 0,
-  sonrisa: 0.05,
+  cejaAsimetria: 0.15,
+  sonrisa: 0.42,
   bocaApertura: 0,
   bocaAncho: 1,
   bocaLado: 0,
   parpadoInclinacion: 0,
   rubor: 0,
   ojosHumedos: 0,
+  lagrimas: 0,
 };
 
 /**
@@ -101,8 +105,10 @@ const POR_EMOCION: Readonly<Record<EmocionNpc, Partial<Expresion>>> = {
     periodoRespiracion: 5,
     contactoVisual: 1,
     cejaAltura: 0.05,
-    sonrisa: 0.4,
-    apertura: 0.92,
+    cejaInclinacion: -0.15,
+    sonrisa: 0.85,
+    bocaAncho: 1.05,
+    apertura: 0.88,
   },
   triste: {
     cabeceo: 0.14,
@@ -114,7 +120,7 @@ const POR_EMOCION: Readonly<Record<EmocionNpc, Partial<Expresion>>> = {
     contactoVisual: 0.35,
     cejaInclinacion: 0.85,
     cejaJuntar: 0.4,
-    sonrisa: -0.6,
+    sonrisa: -0.75,
     bocaAncho: 0.9,
     parpadoInclinacion: 0.6,
     rubor: -0.4,
@@ -132,7 +138,7 @@ const POR_EMOCION: Readonly<Record<EmocionNpc, Partial<Expresion>>> = {
     cejaJuntar: 0.55,
     sonrisa: -0.2,
     bocaAncho: 1.15,
-    bocaApertura: 0.08,
+    bocaApertura: 0.14,
     rubor: 0.25,
   },
   abrumado: {
@@ -158,8 +164,8 @@ const POR_EMOCION: Readonly<Record<EmocionNpc, Partial<Expresion>>> = {
     apertura: 0.72,
     periodoRespiracion: 3.2,
     contactoVisual: 0.9,
-    cejaAltura: -0.6,
-    cejaInclinacion: -0.85,
+    cejaAltura: -0.9,
+    cejaInclinacion: -1.5,
     cejaJuntar: 0.85,
     sonrisa: -0.3,
     bocaAncho: 0.78,
@@ -174,8 +180,9 @@ const POR_EMOCION: Readonly<Record<EmocionNpc, Partial<Expresion>>> = {
     contactoVisual: 1,
     cejaAltura: 0.15,
     cejaInclinacion: 0.25,
-    sonrisa: 0.5,
-    bocaApertura: 0.06,
+    sonrisa: 1.15,
+    bocaAncho: 1.06,
+    bocaApertura: 0.1,
     rubor: 0.15,
   },
 };
@@ -205,6 +212,9 @@ export function expresionDeEmocion(
   }
   e.contactoVisual = Math.min(1, Math.max(0, e.contactoVisual));
   e.inquietud = Math.min(1, Math.max(0, e.inquietud));
+  e.sonrisa = Math.max(-1, e.sonrisa);
+  // Solo la tristeza más intensa llega al llanto.
+  e.lagrimas = emocion === 'triste' && intensidad === 3 ? 1 : 0;
   e.ojosHumedos = Math.min(1, Math.max(0, e.ojosHumedos));
   e.apertura = Math.max(0.3, e.apertura);
   e.periodoRespiracion = Math.max(1.6, e.periodoRespiracion);

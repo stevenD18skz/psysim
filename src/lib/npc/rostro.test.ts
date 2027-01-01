@@ -2,7 +2,7 @@
 // (GLTFLoader comprueba `instanceof ArrayBuffer`, que falla entre el realm de Node y el de jsdom.)
 
 import { type Bone, type Mesh, type Object3D, Vector3 } from 'three';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { type Silaba } from '@/lib/audio/voz';
 
@@ -16,10 +16,13 @@ const FRENTE = new Vector3(0, 1.25, 1.7);
 const glb = (id = 'rosa') => leerGlb(urlModeloNpc(buscarModeloNpc(id)));
 
 const desmontar: (() => void)[] = [];
-afterEach(() => desmontar.splice(0).forEach(fn => fn()));
+afterEach(() => {
+  desmontar.splice(0).forEach(fn => fn());
+  vi.restoreAllMocks();
+});
 
 async function paciente(id = 'rosa') {
-  const animador = new AnimadorPaciente(await glb(id), { postura: 'sentado', alturaAsiento: 0.56 });
+  const animador = new AnimadorPaciente(await glb(id), { postura: 'sentado', alturaAsiento: 0.48 });
   desmontar.push(animador.montar());
   return animador;
 }
@@ -102,7 +105,7 @@ describe('rostro del paciente', () => {
   });
 
   it('al desmontar se quita y se puede volver a montar (StrictMode)', async () => {
-    const animador = new AnimadorPaciente(await glb(), { postura: 'sentado', alturaAsiento: 0.56 });
+    const animador = new AnimadorPaciente(await glb(), { postura: 'sentado', alturaAsiento: 0.48 });
     animador.montar()();
     expect(buscar(animador.modelo, 'rostro')).toBeUndefined();
     desmontar.push(animador.montar());
@@ -111,6 +114,9 @@ describe('rostro del paciente', () => {
 
   it('con la tristeza bajan los párpados; con la ansiedad suben las cejas', async () => {
     const animador = await paciente();
+    // Sin los matices al azar de la cara en calma: aquí se comparan las emociones. (Después de
+    // montar: Three.js también usa Math.random para sus identificadores.)
+    vi.spyOn(Math, 'random').mockReturnValue(0);
     animador.actualizarConducta('respondiendo', 'neutral');
     avanzar(animador, 3);
     const cierreNeutral = animador.cierreParpados;
@@ -123,5 +129,21 @@ describe('rostro del paciente', () => {
     animador.actualizarConducta('respondiendo', 'ansioso');
     avanzar(animador, 3);
     expect(alturaCeja(animador)).toBeGreaterThan(cejaNeutral + 0.003);
+  });
+
+  it('en calma la cara no se queda fija: pasa por matices pequeños', async () => {
+    const valores = [0.2, 0.4, 0.6, 0.85, 0.3];
+    let i = 0;
+    const animador = await paciente();
+    vi.spyOn(Math, 'random').mockImplementation(() => valores[i++ % valores.length]!);
+    animador.actualizarConducta('esperando_input', 'neutral');
+    const alturas: number[] = [];
+    for (let s = 0; s < 20; s++) {
+      avanzar(animador, 1);
+      alturas.push(alturaCeja(animador));
+    }
+    const recorrido = Math.max(...alturas) - Math.min(...alturas);
+    expect(recorrido).toBeGreaterThan(0.0005);
+    expect(recorrido).toBeLessThan(0.02);
   });
 });
