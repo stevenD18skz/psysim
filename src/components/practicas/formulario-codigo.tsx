@@ -373,7 +373,8 @@ function AvisoComputador({
     () => ''
   );
   const [copiado, setCopiado] = useState(false);
-  const enlace = codigo ? `${origen}${rutaUnirse(codigo)}` : `${origen}/practicas`;
+  const codigoValido = normalizarCodigoAcceso(codigo);
+  const enlace = codigoValido ? `${origen}${rutaUnirse(codigoValido)}` : '';
 
   useEffect(() => {
     if (!copiado) return;
@@ -382,6 +383,7 @@ function AvisoComputador({
   }, [copiado]);
 
   const copiar = async () => {
+    if (!enlace) return;
     try {
       await navigator.clipboard.writeText(enlace);
       setCopiado(true);
@@ -390,9 +392,9 @@ function AvisoComputador({
     }
   };
 
-  const cuerpo = codigo
-    ? `Abre este enlace en un computador con teclado y ratón:\n${enlace}\n\nCódigo: ${codigo} (un solo uso).`
-    : `Abre PsySim en un computador con teclado y ratón:\n${enlace}`;
+  const cuerpo = codigoValido
+    ? `Abre este enlace en un computador con teclado y ratón:\n${enlace}\n\nCódigo: ${codigoValido} (un solo uso).`
+    : '';
   const mailto = `mailto:${encodeURIComponent(correo ?? '')}?subject=${encodeURIComponent(
     'Mi práctica en PsySim'
   )}&body=${encodeURIComponent(cuerpo)}`;
@@ -428,6 +430,21 @@ function AvisoComputador({
     );
   }
 
+  if (!codigoValido) {
+    return (
+      <div className="flex flex-col gap-4">
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          El enlace está incompleto. Pídele a tu docente el enlace completo con las 10 letras del
+          código (como <code className="font-mono text-foreground">abc-defg-hij</code>) o abre Mis
+          prácticas.
+        </p>
+        <Button asChild variant="accion" size="lg">
+          <Link href="/practicas">Ir a Mis prácticas</Link>
+        </Button>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
@@ -440,12 +457,10 @@ function AvisoComputador({
           computador.
         </p>
       </div>
-      {codigo && (
-        <dl className="flex flex-col gap-1 rounded-xl border bg-background px-4 py-3">
-          <dt className="text-xs font-semibold text-muted-foreground">Enlace de tu práctica</dt>
-          <dd className="font-mono text-sm break-all select-all">{enlace}</dd>
-        </dl>
-      )}
+      <dl className="flex flex-col gap-1 rounded-xl border bg-background px-4 py-3">
+        <dt className="text-xs font-semibold text-muted-foreground">Enlace de tu práctica</dt>
+        <dd className="font-mono text-sm break-all select-all">{enlace}</dd>
+      </dl>
       <div className="flex flex-col gap-2">
         <Button type="button" variant="accion" size="lg" onClick={copiar}>
           {copiado ? <Check aria-hidden /> : <Copy aria-hidden />}

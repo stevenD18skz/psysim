@@ -53,8 +53,8 @@ export default async function PracticaPage({ params }: PageProps<'/practicas/[id
         {sesion.comenzada && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3">
             <p className="text-xs text-muted-foreground">
-              Consulta los tiempos de respuesta, el conteo de intervenciones y descarga tu resumen
-              en PDF.
+              Consulta los tiempos de respuesta, el conteo de intervenciones y el resumen completo
+              de esta práctica.
             </p>
             <Link
               href={`/resultados?sesion=${sesion.id}`}

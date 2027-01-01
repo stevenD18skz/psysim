@@ -18,11 +18,26 @@ describe('ReflexionEstudiante', () => {
     vi.mocked(guardarReflexion).mockResolvedValue({ ok: true, datos: { retirada: false } });
   });
 
-  it('dice con claridad que es opcional y que la lee el docente', () => {
-    render(<ReflexionEstudiante sesionId={SESION_ID} inicial={null} />);
+  it('dice con claridad que es opcional, expone el ancla #reflexion y que la lee el docente', () => {
+    const { container } = render(<ReflexionEstudiante sesionId={SESION_ID} inicial={null} />);
+    const seccion = container.querySelector('section#reflexion');
+    expect(seccion).toBeInTheDocument();
+    expect(seccion).toHaveClass('scroll-mt-24');
     expect(screen.getByRole('heading', { name: /Tu reflexión \(opcional\)/ })).toBeInTheDocument();
     expect(screen.getByText(/Tu docente la leerá junto con la conversación/)).toBeInTheDocument();
     expect(screen.getByText('¿Qué harías distinto la próxima vez?')).toBeInTheDocument();
+  });
+
+  it('se lleva a la vista cuando se llega con el ancla desde otra pantalla', () => {
+    const alaVista = vi.fn();
+    Element.prototype.scrollIntoView = alaVista;
+    render(<ReflexionEstudiante sesionId={SESION_ID} inicial={null} />).unmount();
+    expect(alaVista).not.toHaveBeenCalled();
+
+    window.location.hash = '#reflexion';
+    render(<ReflexionEstudiante sesionId={SESION_ID} inicial={null} />);
+    expect(alaVista).toHaveBeenCalledOnce();
+    window.location.hash = '';
   });
 
   it('sin cambios no se puede guardar', () => {
