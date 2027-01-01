@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import {
+  elegirOpcion,
   hayCredenciales,
   hayCredencialesAdmin,
   iniciarSesionComoAdmin,
@@ -49,7 +50,7 @@ test.describe('NPC del laboratorio', () => {
     );
 
     // API: play('wave') → al terminar, onActionEnd y vuelta a reposo.
-    await page.getByLabel('Acción').selectOption('wave');
+    await elegirOpcion(page, 'Acción', 'Saludar');
     await page.getByRole('button', { name: 'play()' }).click();
     await expect(page.getByRole('button', { name: /Saludar/ })).toHaveAttribute(
       'aria-pressed',
@@ -84,7 +85,7 @@ test.describe('NPC del laboratorio', () => {
     );
 
     // Pose manual: mover un deslizador detiene la animación.
-    await page.getByLabel('Hueso').selectOption('upperArm_R');
+    await elegirOpcion(page, 'Hueso', 'upperArm_R');
     await page.getByLabel('Rot. Z').fill('-120');
     await expect(page.getByText('activa', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: /Bailar/ })).toHaveAttribute(
@@ -109,7 +110,7 @@ test.describe('NPC del laboratorio', () => {
     // La barra de la API de clips solo aplica a la vista de pie.
     await expect(page.getByRole('button', { name: 'play()' })).toBeHidden();
 
-    await page.getByLabel('Emoción').selectOption('molesto');
+    await elegirOpcion(page, 'Emoción', 'molesto');
     await page.getByRole('radio', { name: '3' }).click();
     await page.getByRole('button', { name: 'Cruzar los brazos', exact: true }).click();
     await page.getByRole('button', { name: 'Decir la frase' }).click();

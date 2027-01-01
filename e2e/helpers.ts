@@ -29,6 +29,15 @@ export const administrador = {
 
 export const hayCredenciales = Boolean(docente.correo && docente.contrasena);
 
+/** Elige una opción del desplegable propio (`Selector`), que no es un `<select>` nativo. */
+export async function elegirOpcion(page: Page, etiqueta: string, opcion: string) {
+  await page.getByRole('combobox', { name: etiqueta, exact: true }).click();
+  await page
+    .getByRole('listbox', { name: etiqueta, exact: true })
+    .getByRole('option', { name: opcion, exact: true })
+    .click();
+}
+
 /** Un evento de la respuesta por partes de /api/npc/chat (Server-Sent Events). */
 export const eventoChat = (tipo: string, datos: object = {}) =>
   `event: ${tipo}\ndata: ${JSON.stringify(datos)}\n\n`;

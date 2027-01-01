@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 
-import { crearSesionEstudiante, limpiarCodigos } from './flujos';
+import { aceptarAvisoAlRetomar, crearSesionEstudiante, limpiarCodigos } from './flujos';
 import {
   hayCredenciales,
   hayCredencialesEstudiante,
@@ -134,10 +134,11 @@ test.describe('política de seguridad de contenido (OWASP A02/A05)', () => {
         await expect(page.getByTestId('pantalla-carga')).toHaveAttribute('data-visible', 'false', {
           timeout: 60_000,
         });
+        await aceptarAvisoAlRetomar(page);
         await expect(page.getByRole('img', { name: 'Escena 3D de la simulación' })).toBeVisible();
 
         // Los ajustes (popover) y el panel de conversación también cargan estilos en línea.
-        await page.getByRole('button', { name: 'Ajustes del consultorio' }).click();
+        await page.getByRole('button', { name: 'Ajustes del consultorio y ayuda' }).click();
         await expect(page.getByRole('switch', { name: 'Ambiente emocional' })).toBeVisible();
 
         expect(await violaciones(page)).toEqual([]);

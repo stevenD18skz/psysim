@@ -109,7 +109,9 @@ test.describe('gestión de estudiantes', () => {
 
     await iniciarSesionComoDocente(page);
     await page.goto(`/estudiantes/${estudianteId}`);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Estudiante de Prueba Uno');
+    await expect(
+      page.getByRole('heading', { name: 'Estudiante de Prueba Uno', level: 1 })
+    ).toBeVisible();
 
     const codigos = page.getByRole('region', { name: 'Códigos de acceso' });
     const fila = codigos.getByRole('listitem').filter({ hasText: codigo });
@@ -119,7 +121,7 @@ test.describe('gestión de estudiantes', () => {
 
     // Anulado, sale de los vigentes y pasa al historial (plegado).
     await expect(fila).toHaveCount(0);
-    await codigos.getByText('Historial de códigos').click();
+    await codigos.locator('summary', { hasText: 'Historial de códigos' }).click();
     await expect(codigos.getByRole('listitem').filter({ hasText: codigo })).toContainText(
       'Anulado'
     );
