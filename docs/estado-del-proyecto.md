@@ -3,6 +3,36 @@
 Documento de relevo: lo que se hizo, dónde está cada cosa y lo que sigue. Sirve para retomar el
 trabajo en un chat nuevo o con otra persona sin releer toda la conversación.
 
+## Rediseño 3D y revisión de UI/UX (1 de enero de 2027)
+
+En la rama `feat/rediseno-modelos-3d`, con PR hacia `develop`. El autor dio su visto bueno a los
+pacientes, a la interfaz y a los 12 consultorios.
+
+- **Modelos propios:** los 12 pacientes, el mobiliario y los objetos se modelaron con Blender
+  ([`docs/personajes-3d.md`](personajes-3d.md)). Ya no se usan modelos de terceros en las escenas.
+- **Consultorios:** los 12 se llenaron en estilo mid-century, cada uno con carácter propio y según su
+  motivo de consulta. Lo que cada caso debe evitar está en [`docs/modelos-3d.md`](modelos-3d.md) y lo
+  vigila `src/lib/escena/mobiliario.test.ts` (salvo E-04, que solo está en la guía).
+- **Rostro:** cejas, párpados y boca facetados; la cara en calma pasa por matices pequeños
+  (`src/lib/npc/matices-rostro.ts`) que no cambian la emoción.
+- **Interfaz** (revisión de Codex, Gemini y Claude con <https://lawsofux.com/>): «Ajustes y ayuda»
+  reúne controles y manual, la conversación se puede plegar sin perder el borrador, el dictado
+  explica sus errores, el plazo para volver es el real (`src/lib/sesiones/vencimiento.ts`) y las
+  listas del docente se leen bien en el celular.
+- **Comprobado:** lint, tipos, formato, 2324 pruebas unitarias y las E2E, incluidas las de IA real y
+  las escenas 3D. Las pantallas nuevas se miraron en el navegador a 1366 y 390 px. Varias E2E estaban
+  desfasadas desde noviembre y se pusieron al día sin rebajar lo que comprueban.
+- **Falta mirar:** recorrer a mano los consultorios nuevos y medir la fluidez en un portátil sencillo;
+  solo se midió en un equipo con RX 6600.
+- **Intermitente:** la E2E de `presencial` falló una vez de cuatro el 1 de enero (tras el ingreso del
+  estudiante, la página tardó más de 15 s en pasar a `/unirse`). No se reprodujo; causa sin confirmar.
+- **Sin repetir:** las E2E de medición de rendimiento (`rendimiento*`, `medicion-rendimiento`), que
+  piden un equipo sin más carga.
+- **Orquestador:** durante estas pruebas respondió 503 y el paciente contestó con Gemini, el respaldo.
+  Conviene revisarlo antes de la próxima demostración.
+- **Decide el autor:** latencias y «Cerrar sesión» en `/resultados` (HU-21), exportación imprimible,
+  pestaña inicial de casos y jerarquía de las instrucciones.
+
 ## Para retomar rápido (sesión del 22 de noviembre al 1 de diciembre)
 
 **Entregado:** el documento de avance para la continuación de Trabajo de Grado I 2027-1 (carta en
@@ -206,9 +236,11 @@ de Codex y se corrijan sus hallazgos.
 ### 3. Corto
 
 9. **Aviso de privacidad:** completar los datos «Por confirmar» y pedir revisión legal (HU-52).
-10. **Créditos de los modelos 3D en la aplicación:** el origen y las licencias ya están en
-    [`docs/modelos-3d.md`](modelos-3d.md) y en el Anexo H (8 modelos de Poly Pizza, CC0 y CC BY 3.0;
-    los pacientes son propios). Falta una línea de créditos visible en la plataforma.
+10. **Anexo H del documento de grado:** desde el rediseño del 1 de enero de 2027 los pacientes y el
+    mobiliario son propios (Blender, [`docs/personajes-3d.md`](personajes-3d.md)) y las escenas ya no
+    usan modelos de Poly Pizza. Cuando el rediseño llegue a `main`, actualizar el Anexo H, el
+    capítulo 4 y las herramientas del capítulo 1. Ya no hace falta la línea de créditos en la
+    plataforma.
 11. **Gemini:** revisar cuota y facturación de la clave de producción antes de la evaluación.
 12. **`deepmerge`** (alerta baja de Dependabot, solo en la CLI de shadcn): sin versión corregida;
     revisarla cuando salga.
