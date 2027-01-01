@@ -7,23 +7,18 @@ const formatoHora = new Intl.DateTimeFormat('es-CO', {
   timeZone: 'America/Bogota',
 });
 
-/** Hora legible en Colombia, p. ej. "3:42 p. m." (igual en el servidor y el navegador). */
+/**
+ * Hora legible en Colombia, p. ej. "3:42 p. m." (igual en el servidor y el navegador). Sus espacios
+ * son duros: en una columna angosta la hora baja entera en vez de partirse en «p. / m.».
+ */
 export function formatearHora(iso: string | Date): string {
-  return formatoHora.format(typeof iso === 'string' ? new Date(iso) : iso);
+  const hora = formatoHora.format(typeof iso === 'string' ? new Date(iso) : iso);
+  return hora.replace(/\s/g, '\u00a0');
 }
 
 /** Momento en que se cerrará una sesión en curso si no hay más actividad. */
 export function cierrePorInactividad(ultimaActividad: string): Date {
   return new Date(new Date(ultimaActividad).getTime() + MINUTOS_CIERRE_INACTIVIDAD * 60_000);
-}
-
-/**
- * Hora límite que se promete a quien sale de una práctica abierta. El último latido guardado en
- * el servidor puede ir hasta 30 s por detrás del clic, así que se cuenta desde entonces: la hora
- * nunca es más tarde que la que verá en Mis prácticas (que parte de `ultima_actividad`).
- */
-export function plazoAlSalir(ahora: number = Date.now()): string {
-  return formatearHora(new Date(ahora - 30_000 + MINUTOS_CIERRE_INACTIVIDAD * 60_000));
 }
 
 const relativo = new Intl.RelativeTimeFormat('es-CO', { numeric: 'auto' });

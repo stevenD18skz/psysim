@@ -3,13 +3,25 @@
 import {
   AlertTriangle,
   ArrowLeft,
+  ArrowDown,
+  ChevronDown,
+  ChevronUp,
   Loader2,
   RotateCcw,
   RotateCw,
   SendHorizontal,
   Square,
 } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Dialog as DialogPrimitive } from 'radix-ui';
+import {
+  type Dispatch,
+  type SetStateAction,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import { BotonDictado } from '@/components/simulacion/dictado';
 import {
@@ -18,6 +30,7 @@ import {
 } from '@/components/simulacion/senales-conversacion';
 import { useTextoProgresivo } from '@/components/simulacion/use-texto-progresivo';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { AVISO_CIERRE, type FinDePractica } from '@/lib/conversacion/cierre';
 import { emocionActual } from '@/lib/conversacion/emociones';
@@ -39,7 +52,11 @@ const ETIQUETA_ESTADO: Partial<Record<EstadoNpc, string>> = {
   error_comunicacion: 'Sin conexión',
 };
 
-const formatoHora = new Intl.DateTimeFormat('es-CO', { hour: 'numeric', minute: '2-digit' });
+const formatoHora = new Intl.DateTimeFormat('es-CO', {
+  hour: 'numeric',
+  minute: '2-digit',
+  timeZone: 'America/Bogota',
+});
 
 const AVISO_IA = 'Paciente simulado con IA. Puede equivocarse o salirse del caso.';
 
@@ -104,11 +121,30 @@ function useRelleno(estado: EstadoNpc): boolean {
  * para ensayar otra respuesta y dictar con la voz.
  */
 export function ConversationPanel({
+  visible = true,
+  ...props
+}: ConversationPanelProps & { visible?: boolean }) {
+  // El borrador solo vive en esta práctica. Explorar desmonta el dictado y el historial.
+  const [texto, setTexto] = useState('');
+  return visible ? <ConversacionActiva {...props} texto={texto} setTexto={setTexto} /> : null;
+}
+
+/** Una respuesta asíncrona nunca toma el foco de otro campo, una herramienta o un diálogo. */
+function enfocarSiLibre(elemento: HTMLElement | null) {
+  const activo = document.activeElement;
+  if (activo === document.body || activo instanceof HTMLCanvasElement) {
+    elemento?.focus({ preventScroll: true });
+  }
+}
+
+function ConversacionActiva({
+  texto,
+  setTexto,
   modoTexto = false,
   onFinalizar,
   finalizando,
   onContinuar,
-}: ConversationPanelProps) {
+}: ConversationPanelProps & { texto: string; setTexto: Dispatch<SetStateAction<string>> }) {
   const store = useAppStoreApi();
   const cuentaId = useAppStore(state => state.sesion.cuentaId ?? null);
   const nombre = useAppStore(state => state.sesion.activa?.npc.nombre ?? 'Paciente');
@@ -118,13 +154,15 @@ export function ConversationPanel({
   const cierre = useAppStore(state => state.conversacion.cierre);
   const esperaRestante = useEsperaLarga();
 
-  const [texto, setTexto] = useState('');
+  const [plegar, setPlegar] = useState(false);
   const [aviso, setAviso] = useState<AvisoPanel | null>(null);
   const [reformulando, setReformulando] = useState(false);
   const [errorAviso, setErrorAviso] = useState<string | null>(null);
   const [anuncio, setAnuncio] = useState('');
   const campo = useRef<HTMLTextAreaElement>(null);
-  const final = useRef<HTMLDivElement>(null);
+  const historial = useRef<HTMLOListElement>(null);
+  const [releyendo, setReleyendo] = useState(false);
+  const origenAviso = useRef<HTMLElement | null>(null);
   const rellenando = useRelleno(estado);
   const nombreCorto = nombre.split(' ')[0];
 
@@ -133,12 +171,12 @@ export function ConversationPanel({
   const bloqueado = estado !== 'esperando_input' || reformulando || cierre !== null;
   // El aviso de cierre aparece cuando la última respuesta del paciente terminó de mostrarse.
   const cierreVisible = cierre !== null && estado !== 'procesando' && estado !== 'respondiendo';
-  const idUltimaPropia = mensajes.findLast(m => m.remitente === 'estudiante')?.id;
+  const sePuedePlegar = !cierre && estado !== 'error_comunicacion' && !aviso;
+  const plegado = plegar && sePuedePlegar;
 
-  // El campo recupera el foco cada vez que el paciente termina de responder.
   useEffect(() => {
-    if (estado === 'esperando_input') campo.current?.focus();
-  }, [estado]);
+    if (estado === 'esperando_input' && !cierre && !plegado) enfocarSiLibre(campo.current);
+  }, [estado, cierre, plegado]);
 
   // Tras reformular, el foco vuelve al campo (ya habilitado) con el cursor al final del texto.
   // Va en un efecto: antes del render el campo sigue deshabilitado y el aviso, montado.
@@ -146,18 +184,24 @@ export function ConversationPanel({
   useEffect(() => {
     const elemento = campo.current;
     if (!pedirFoco || !elemento) return;
-    elemento.focus();
+    enfocarSiLibre(elemento);
     elemento.setSelectionRange(elemento.value.length, elemento.value.length);
   }, [pedirFoco]);
 
-  // Llaves obligatorias: en Chrome reciente `scrollIntoView` devuelve una Promise, y un efecto
-  // que devuelve algo distinto de una función de limpieza hace fallar a React.
-  const desplazarAlFinal = () => {
-    final.current?.scrollIntoView({ block: 'end' });
-  };
+  const seguirRespuesta = useCallback(() => {
+    const lista = historial.current;
+    if (lista && !releyendo && !plegado) lista.scrollTop = lista.scrollHeight;
+  }, [plegado, releyendo]);
   useLayoutEffect(() => {
-    desplazarAlFinal();
-  }, [mensajes.length, estado, rellenando]);
+    seguirRespuesta();
+  }, [mensajes.length, estado, rellenando, seguirRespuesta, esperaRestante]);
+
+  const abrirAviso = (nuevo: AvisoPanel) => {
+    origenAviso.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setErrorAviso(null);
+    setAviso(nuevo);
+  };
 
   const enviar = () => {
     if (bloqueado || !texto.trim()) return;
@@ -180,6 +224,7 @@ export function ConversationPanel({
       return;
     }
     registrarActividadConversacion();
+    setReleyendo(false);
     setAviso(null);
     setTexto(resultado.texto);
     setAnuncio(`Volviste a ese momento. Reformula tu intervención para ${nombreCorto}.`);
@@ -189,7 +234,6 @@ export function ConversationPanel({
   const cerrarAviso = () => {
     setAviso(null);
     setErrorAviso(null);
-    campo.current?.focus();
   };
 
   const volverAExplorar = () => store.getState().npc.actualizarEstadoNPC('inactivo');
@@ -202,14 +246,14 @@ export function ConversationPanel({
       <section
         aria-label={`Conversación con ${nombre}`}
         className={cn(
-          'pointer-events-auto flex w-full max-w-[46rem] flex-col overflow-hidden rounded-2xl border bg-card/95 shadow-[0_20px_50px_-20px_rgb(29_20_14/0.55)] backdrop-blur motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-6',
-          modoTexto ? 'h-[min(76dvh,48rem)]' : 'h-[min(44dvh,28rem)]'
+          'pointer-events-auto relative flex w-full max-w-[46rem] flex-col overflow-hidden rounded-2xl border bg-card/95 shadow-[0_20px_50px_-20px_rgb(29_20_14/0.55)] backdrop-blur motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-6',
+          !plegado && (modoTexto ? 'h-[min(76dvh,48rem)]' : 'h-[min(44dvh,28rem)]')
         )}
       >
-        <header className="flex items-center gap-3 border-b px-4 py-2.5">
+        <header className="flex shrink-0 items-center gap-2 px-3 py-2 sm:gap-3 sm:px-4">
           <span
             aria-hidden
-            className="flex size-9 items-center justify-center rounded-full bg-terracota-suave text-sm font-semibold text-terracota"
+            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-terracota-suave text-sm font-semibold text-terracota"
           >
             {nombre
               .split(' ')
@@ -219,7 +263,7 @@ export function ConversationPanel({
           </span>
           <div className="flex min-w-0 flex-col">
             <h2 className="flex items-center gap-2 truncate text-base leading-tight font-bold">
-              {nombre}
+              <span className="truncate">{nombre}</span>
               <span
                 title={AVISO_IA}
                 className="rounded-md border border-input/60 px-1.5 text-[0.75rem] leading-5 font-semibold text-muted-foreground"
@@ -242,26 +286,53 @@ export function ConversationPanel({
               {ETIQUETA_ESTADO[estado] ?? ''}
             </p>
           </div>
-          {!modoTexto && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="ml-auto"
-              onClick={volverAExplorar}
-              disabled={estado !== 'esperando_input' || cierre !== null}
-            >
-              <ArrowLeft aria-hidden />
-              Volver a explorar
-            </Button>
-          )}
+          <div className="ml-auto flex shrink-0 items-center gap-1">
+            {!modoTexto && (
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label="Volver a explorar"
+                title="Volver a explorar"
+                onClick={volverAExplorar}
+                disabled={estado !== 'esperando_input' || cierre !== null}
+              >
+                <ArrowLeft aria-hidden />
+                <span className="hidden sm:inline">Volver a explorar</span>
+              </Button>
+            )}
+            {sePuedePlegar && (
+              <Button
+                variant="outline"
+                size="icon"
+                aria-expanded={!plegado}
+                aria-controls="contenido-conversacion"
+                aria-label={plegado ? 'Mostrar conversación' : 'Plegar conversación'}
+                title={plegado ? 'Mostrar conversación' : 'Plegar conversación'}
+                onClick={() => setPlegar(!plegado)}
+              >
+                {plegado ? <ChevronUp aria-hidden /> : <ChevronDown aria-hidden />}
+              </Button>
+            )}
+          </div>
         </header>
 
-        <div className="relative min-h-0 flex-1">
+        <div
+          id="contenido-conversacion"
+          className={cn('relative flex min-h-0 flex-1 flex-col', !plegado && 'border-t')}
+        >
           <ol
+            ref={historial}
+            tabIndex={0}
+            onScroll={evento => {
+              const lista = evento.currentTarget;
+              if (!plegado)
+                setReleyendo(lista.scrollHeight - lista.scrollTop - lista.clientHeight > 40);
+            }}
             role="list"
             aria-label="Historial de la conversación"
             className={cn(
-              'flex h-full flex-col gap-3 overflow-y-auto px-4 py-4',
+              'flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-4 py-4 focus-visible:-outline-offset-2',
+              plegado && 'hidden',
               // Con un aviso visible, el último mensaje queda por encima del aviso.
               (estado === 'error_comunicacion' || aviso) && 'pb-44'
             )}
@@ -282,13 +353,9 @@ export function ConversationPanel({
                 mensaje={mensaje}
                 nombre={nombre}
                 escribiendo={mensaje.id === escribiendoId}
-                reformulable={!bloqueado && aviso === null && sePuedeReformular(mensaje)}
-                destacarReformular={mensaje.id === idUltimaPropia}
-                onReformular={() => {
-                  setErrorAviso(null);
-                  setAviso({ tipo: 'reformular', mensaje });
-                }}
-                onProgreso={desplazarAlFinal}
+                reformulable={!bloqueado && sePuedeReformular(mensaje)}
+                onReformular={() => abrirAviso({ tipo: 'reformular', mensaje })}
+                onProgreso={seguirRespuesta}
                 onTerminar={() => store.getState().npc.actualizarEstadoNPC('esperando_input')}
               />
             ))}
@@ -324,8 +391,24 @@ export function ConversationPanel({
                 </span>
               </li>
             )}
-            <div ref={final} />
           </ol>
+          {releyendo && !plegado && !aviso && estado !== 'error_comunicacion' && (
+            // Franja propia: flotando sobre el historial tapaba lo que se estaba releyendo.
+            <div className="flex shrink-0 justify-center border-t py-1.5">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="rounded-full"
+                onClick={() => {
+                  setReleyendo(false);
+                  historial.current?.focus({ preventScroll: true });
+                }}
+              >
+                <ArrowDown aria-hidden /> Ir al último mensaje
+              </Button>
+            </div>
+          )}
 
           {/* Anuncia cada respuesta completa una sola vez (el texto progresivo es solo visual). */}
           <p className="sr-only" aria-live="polite">
@@ -335,52 +418,12 @@ export function ConversationPanel({
                 : '')}
           </p>
 
-          {estado === 'error_comunicacion' && (
+          {estado === 'error_comunicacion' && !cierre && (
             <ErrorComunicacion
               mensaje={error}
               onReintentar={() => void enviarMensaje(store, { reintentar: true })}
               onFinalizar={onFinalizar}
               finalizando={finalizando}
-            />
-          )}
-
-          {aviso?.tipo === 'reformular' && estado !== 'error_comunicacion' && (
-            <AvisoEnLinea
-              titulo="¿Volver a este momento?"
-              descripcion={
-                <>
-                  Tu intervención{' '}
-                  <span className="rounded bg-salvia-suave/75 px-1.5 py-0.5 font-medium text-salvia-oscuro">
-                    {recortar(aviso.mensaje.contenido)}
-                  </span>{' '}
-                  y lo que vino después salen de la conversación: {nombreCorto} no lo recordará. Tu
-                  docente verá este intento junto a la práctica.
-                </>
-              }
-              error={errorAviso}
-              cancelar={{ etiqueta: 'Seguir como estaba', onClick: cerrarAviso }}
-              confirmar={{
-                etiqueta: 'Volver y reformular',
-                icono: <RotateCcw aria-hidden />,
-                ocupado: reformulando,
-                onClick: () => void confirmarReformular(aviso.mensaje),
-              }}
-            />
-          )}
-
-          {aviso?.tipo === 'dictado' && (
-            <AvisoEnLinea
-              titulo="¿Dictar con tu voz?"
-              descripcion="Tu navegador convierte la voz en texto. En Chrome y Edge el audio lo procesan los servidores de Google o Microsoft. El texto queda en el campo para que lo revises antes de enviarlo."
-              cancelar={{ etiqueta: 'Mejor escribo', onClick: cerrarAviso }}
-              confirmar={{
-                etiqueta: 'Dictar',
-                onClick: () => {
-                  const { aceptar } = aviso;
-                  setAviso(null);
-                  aceptar();
-                },
-              }}
             />
           )}
         </div>
@@ -389,13 +432,17 @@ export function ConversationPanel({
           <AvisoCierre motivo={cierre} onContinuar={onContinuar} ocupado={finalizando} />
         )}
         <form
-          className={cn('flex items-end gap-2 border-t p-3', cierreVisible && 'hidden')}
+          className={cn(
+            'flex flex-wrap items-end gap-2',
+            plegado ? 'has-[p[role]]:p-3' : 'border-t p-3',
+            cierreVisible && 'hidden'
+          )}
           onSubmit={evento => {
             evento.preventDefault();
             enviar();
           }}
         >
-          <div className="flex flex-1 flex-col gap-1">
+          <div className={cn('flex min-w-0 flex-1 flex-col gap-1', plegado && 'hidden')}>
             <label htmlFor="mensaje-estudiante" className="sr-only">
               Tu intervención para {nombre}
             </label>
@@ -453,22 +500,20 @@ export function ConversationPanel({
           </div>
           <BotonDictado
             key={cuentaId}
+            plegado={plegado}
             cuentaId={cuentaId}
             deshabilitado={bloqueado}
             onTexto={dictado => {
               registrarTecleo(dictado.length);
               setTexto(actual => (actual.trim() ? `${actual.trimEnd()} ${dictado}` : dictado));
             }}
-            onPedirAceptacion={aceptar => {
-              setErrorAviso(null);
-              setAviso({ tipo: 'dictado', aceptar });
-            }}
+            onPedirAceptacion={aceptar => abrirAviso({ tipo: 'dictado', aceptar })}
           />
           <Button
             type="submit"
             variant="accion"
             size="icon-lg"
-            className="mb-5"
+            className={cn('mb-5', plegado && 'hidden')}
             disabled={bloqueado || !texto.trim() || excedido}
             aria-label="Enviar"
           >
@@ -479,6 +524,48 @@ export function ConversationPanel({
             )}
           </Button>
         </form>
+
+        {aviso?.tipo === 'reformular' && !cierre && estado !== 'error_comunicacion' && (
+          <AvisoEnLinea
+            alCerrar={() => enfocarSiLibre(origenAviso.current)}
+            titulo="¿Volver a este momento?"
+            descripcion={
+              <>
+                Tu intervención{' '}
+                <span className="rounded bg-salvia-suave/75 px-1.5 py-0.5 font-medium text-salvia-oscuro">
+                  {recortar(aviso.mensaje.contenido)}
+                </span>{' '}
+                y lo que vino después salen de la conversación: {nombreCorto} no lo recordará. Tu
+                docente verá este intento junto a la práctica.
+              </>
+            }
+            error={errorAviso}
+            cancelar={{ etiqueta: 'Seguir como estaba', onClick: cerrarAviso }}
+            confirmar={{
+              etiqueta: 'Volver y reformular',
+              icono: <RotateCcw aria-hidden />,
+              ocupado: reformulando,
+              onClick: () => void confirmarReformular(aviso.mensaje),
+            }}
+          />
+        )}
+
+        {aviso?.tipo === 'dictado' && !cierre && (
+          <AvisoEnLinea
+            alCerrar={() => enfocarSiLibre(origenAviso.current)}
+            titulo="¿Dictar con tu voz?"
+            descripcion="Tu navegador convierte la voz en texto. En Chrome y Edge el audio lo procesan los servidores de Google o Microsoft. El texto queda en el campo para que lo revises antes de enviarlo."
+            cancelar={{ etiqueta: 'Mejor escribo', onClick: cerrarAviso }}
+            confirmar={{
+              etiqueta: 'Dictar',
+              onClick: () => {
+                const { aceptar } = aviso;
+                setAviso(null);
+                aceptar();
+              },
+            }}
+          />
+        )}
       </section>
     </div>
   );
@@ -496,8 +583,6 @@ interface BurbujaProps {
   escribiendo: boolean;
   /** Se puede volver a esta intervención para ensayar otra respuesta. */
   reformulable: boolean;
-  /** La última intervención muestra la acción siempre; las demás, al pasar el ratón o con foco. */
-  destacarReformular: boolean;
   onReformular: () => void;
   onProgreso: () => void;
   onTerminar: () => void;
@@ -508,7 +593,6 @@ function Burbuja({
   nombre,
   escribiendo,
   reformulable,
-  destacarReformular,
   onReformular,
   onProgreso,
   onTerminar,
@@ -525,14 +609,14 @@ function Burbuja({
     <li
       data-remitente={mensaje.remitente}
       className={cn(
-        'group/burbuja flex max-w-[85%] flex-col gap-1',
+        'flex max-w-[85%] flex-col gap-1',
         esEstudiante ? 'items-end self-end' : 'self-start'
       )}
     >
       <span className="sr-only">{esEstudiante ? 'Tú' : nombre}:</span>
       <p
         className={cn(
-          'rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap',
+          'rounded-2xl px-4 py-2.5 text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap',
           esEstudiante
             ? 'rounded-br-md bg-salvia-suave text-foreground'
             : 'rounded-bl-md border bg-card text-foreground'
@@ -546,19 +630,18 @@ function Burbuja({
           />
         )}
       </p>
-      <span className="flex items-center gap-2 px-1">
+      <span className="flex flex-wrap items-center justify-end gap-2 px-1">
         {reformulable && (
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={onReformular}
-            className={cn(
-              'inline-flex items-center gap-1 rounded-md text-xs font-medium text-muted-foreground underline-offset-4 transition-opacity hover:text-foreground hover:underline focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden',
-              !destacarReformular && 'opacity-0 group-hover/burbuja:opacity-100'
-            )}
+            className="gap-1 px-2 text-xs text-salvia-oscuro hover:underline"
           >
-            <RotateCcw className="size-3" aria-hidden />
+            <RotateCcw className="size-3.5" aria-hidden />
             Ensayar otra respuesta
-          </button>
+          </Button>
         )}
         <time dateTime={mensaje.timestamp} className="text-xs text-muted-foreground">
           {formatoHora.format(new Date(mensaje.timestamp))}
@@ -569,30 +652,51 @@ function Burbuja({
 }
 
 interface AvisoEnLineaProps {
+  alCerrar: () => void;
   titulo: string;
   descripcion: React.ReactNode;
   error?: string | null;
   cancelar: { etiqueta: string; onClick: () => void };
-  confirmar: { etiqueta: string; onClick: () => void; icono?: React.ReactNode; ocupado?: boolean };
+  confirmar: {
+    etiqueta: string;
+    onClick: () => void;
+    icono?: React.ReactNode;
+    ocupado?: boolean;
+    destructiva?: boolean;
+  };
 }
 
-/** Confirmación al pie del panel, sobre el historial (que sigue visible detrás). */
-function AvisoEnLinea({ titulo, descripcion, error, cancelar, confirmar }: AvisoEnLineaProps) {
+/**
+ * Confirmación al pie del panel. Cubre el campo de texto, que mientras tanto no se usa, y deja el
+ * historial a la vista: dentro del historial no cabía en pantallas bajas y perdía el título.
+ */
+function AvisoEnLinea({
+  titulo,
+  descripcion,
+  error,
+  cancelar,
+  confirmar,
+  alCerrar,
+}: AvisoEnLineaProps) {
   return (
-    <div className="absolute inset-x-3 bottom-3 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2">
-      <div
+    <Dialog
+      open
+      onOpenChange={abierto => {
+        if (!abierto && !confirmar.ocupado) cancelar.onClick();
+      }}
+    >
+      {/* Sin portal ni velo sobre el consultorio. Radix contiene el foco y permite cancelar con Escape. */}
+      <DialogPrimitive.Content
         role="alertdialog"
-        aria-labelledby="aviso-panel-titulo"
-        aria-describedby="aviso-panel-detalle"
-        className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-lg"
+        onCloseAutoFocus={evento => {
+          evento.preventDefault();
+          alCerrar();
+        }}
+        className="absolute inset-x-3 bottom-3 z-10 flex max-h-[calc(100%-1.5rem)] flex-col gap-3 overflow-y-auto rounded-xl border bg-card p-4 shadow-lg motion-safe:animate-in motion-safe:fade-in-0"
       >
         <div className="flex flex-col gap-1">
-          <h3 id="aviso-panel-titulo" className="text-sm font-bold">
-            {titulo}
-          </h3>
-          <p id="aviso-panel-detalle" className="text-sm text-muted-foreground">
-            {descripcion}
-          </p>
+          <DialogTitle className="text-sm font-bold">{titulo}</DialogTitle>
+          <DialogDescription>{descripcion}</DialogDescription>
           {error && (
             <p role="alert" className="text-sm font-medium text-destructive">
               {error}
@@ -603,13 +707,18 @@ function AvisoEnLinea({ titulo, descripcion, error, cancelar, confirmar }: Aviso
           <Button variant="ghost" size="sm" onClick={cancelar.onClick} disabled={confirmar.ocupado}>
             {cancelar.etiqueta}
           </Button>
-          <Button size="sm" onClick={confirmar.onClick} disabled={confirmar.ocupado} autoFocus>
+          <Button
+            size="sm"
+            variant={confirmar.destructiva ? 'destructive' : 'default'}
+            onClick={confirmar.onClick}
+            disabled={confirmar.ocupado}
+          >
             {confirmar.ocupado ? <Loader2 className="animate-spin" aria-hidden /> : confirmar.icono}
             {confirmar.etiqueta}
           </Button>
         </div>
-      </div>
-    </div>
+      </DialogPrimitive.Content>
+    </Dialog>
   );
 }
 
@@ -628,6 +737,8 @@ function AvisoCierre({
   ocupado: boolean;
 }) {
   const { titulo, detalle } = AVISO_CIERRE[motivo];
+  const continuar = useRef<HTMLButtonElement>(null);
+  useEffect(() => enfocarSiLibre(continuar.current), []);
   return (
     <div
       role="status"
@@ -642,7 +753,7 @@ function AvisoCierre({
         <p className="text-sm leading-relaxed text-muted-foreground">{detalle}</p>
       </div>
       <div className="flex justify-end">
-        <Button variant="accion" size="sm" onClick={onContinuar} disabled={ocupado} autoFocus>
+        <Button variant="accion" size="sm" ref={continuar} onClick={onContinuar} disabled={ocupado}>
           {ocupado && <Loader2 className="animate-spin" aria-hidden />}
           Continuar
         </Button>
@@ -675,60 +786,54 @@ function ErrorComunicacion({
   finalizando,
 }: ErrorComunicacionProps) {
   const [confirmando, setConfirmando] = useState(false);
+  const terminar = useRef<HTMLButtonElement>(null);
+  const reintentar = useRef<HTMLButtonElement>(null);
+  useEffect(() => enfocarSiLibre(reintentar.current), []);
+
+  if (confirmando) {
+    return (
+      <AvisoEnLinea
+        titulo="¿Terminar la práctica?"
+        descripcion="Si terminas ahora, la práctica no se podrá reanudar. Tu docente revisará lo que alcanzaste a conversar."
+        alCerrar={() => enfocarSiLibre(terminar.current)}
+        cancelar={{ etiqueta: 'Volver', onClick: () => setConfirmando(false) }}
+        confirmar={{
+          etiqueta: 'Sí, terminar práctica',
+          icono: <Square aria-hidden />,
+          destructiva: true,
+          ocupado: finalizando,
+          onClick: onFinalizar,
+        }}
+      />
+    );
+  }
 
   return (
-    <div className="absolute inset-x-3 bottom-3 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2">
-      <div
-        role="alertdialog"
-        aria-labelledby="error-comunicacion-titulo"
-        aria-describedby="error-comunicacion-detalle"
-        className="flex flex-col gap-3 rounded-xl border border-destructive/30 bg-card p-4 shadow-lg"
-      >
-        <div className="flex items-start gap-3">
-          <AlertTriangle className="mt-0.5 size-5 shrink-0 text-destructive" aria-hidden />
-          <div className="flex flex-col gap-0.5">
-            <h3 id="error-comunicacion-titulo" className="text-sm font-bold">
-              El paciente no responde por ahora
-            </h3>
-            <p id="error-comunicacion-detalle" className="text-sm text-muted-foreground">
-              {confirmando
-                ? 'Si terminas ahora, la práctica no se podrá reanudar. Tu docente revisará lo que alcanzaste a conversar.'
-                : `${detalleError(mensaje)} Tu mensaje sigue aquí para reintentarlo.`}
-            </p>
-          </div>
+    <div
+      role="alertdialog"
+      aria-labelledby="error-comunicacion-titulo"
+      aria-describedby="error-comunicacion-detalle"
+      className="absolute inset-x-3 bottom-2 flex max-h-[min(60dvh,20rem)] flex-col gap-3 overflow-y-auto rounded-xl border border-destructive/30 bg-card p-4 shadow-lg motion-safe:animate-in motion-safe:fade-in-0"
+    >
+      <div className="flex items-start gap-3">
+        <AlertTriangle className="mt-0.5 size-5 shrink-0 text-destructive" aria-hidden />
+        <div className="flex flex-col gap-0.5">
+          <h3 id="error-comunicacion-titulo" className="text-sm font-bold">
+            El paciente no responde por ahora
+          </h3>
+          <p id="error-comunicacion-detalle" role="alert" className="text-sm text-muted-foreground">
+            {detalleError(mensaje)} Tu mensaje sigue aquí para reintentarlo.
+          </p>
         </div>
-        <div className="flex flex-wrap justify-end gap-2">
-          {confirmando ? (
-            <>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setConfirmando(false)}
-                disabled={finalizando}
-              >
-                Volver
-              </Button>
-              <Button variant="destructive" size="sm" onClick={onFinalizar} disabled={finalizando}>
-                {finalizando ? (
-                  <Loader2 className="animate-spin" aria-hidden />
-                ) : (
-                  <Square aria-hidden />
-                )}
-                Sí, terminar práctica
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button variant="outline" size="sm" onClick={() => setConfirmando(true)}>
-                Terminar práctica
-              </Button>
-              <Button size="sm" onClick={onReintentar} autoFocus>
-                <RotateCw aria-hidden />
-                Reintentar
-              </Button>
-            </>
-          )}
-        </div>
+      </div>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button ref={terminar} variant="outline" size="sm" onClick={() => setConfirmando(true)}>
+          Terminar práctica
+        </Button>
+        <Button ref={reintentar} size="sm" onClick={onReintentar}>
+          <RotateCw aria-hidden />
+          Reintentar
+        </Button>
       </div>
     </div>
   );

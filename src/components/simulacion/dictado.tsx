@@ -58,7 +58,24 @@ function leerAceptado(cuentaId: string | null): boolean {
   }
 }
 
+function explicarError(causa: string) {
+  switch (causa) {
+    case 'not-allowed':
+    case 'service-not-allowed':
+      return 'No pudimos usar el micrófono. Revisa el permiso del navegador o escribe tu intervención.';
+    case 'audio-capture':
+      return 'No pudimos captar el audio. Revisa que el micrófono esté conectado o escribe tu intervención.';
+    case 'no-speech':
+      return 'No detectamos tu voz. Acércate al micrófono y vuelve a dictar o escribe tu intervención.';
+    case 'network':
+      return 'No pudimos transcribir tu voz. Revisa tu conexión o escribe tu intervención.';
+    default:
+      return 'No pudimos usar el dictado. Inténtalo de nuevo o escribe tu intervención.';
+  }
+}
+
 interface BotonDictadoProps {
+  plegado?: boolean;
   cuentaId: string | null;
   /** Añade el texto reconocido (frases completas) al campo. */
   onTexto: (texto: string) => void;
@@ -70,6 +87,7 @@ interface BotonDictadoProps {
 /** Botón de micrófono junto a «Enviar». No aparece si el navegador no reconoce voz. */
 export function BotonDictado({
   cuentaId,
+  plegado = false,
   onTexto,
   deshabilitado,
   onPedirAceptacion,
@@ -79,6 +97,7 @@ export function BotonDictado({
     () => constructorReconocedor() !== null,
     () => false
   );
+  const [error, setError] = useState<string | null>(null);
   const [escuchando, setEscuchando] = useState(false);
   const reconocedor = useRef<Reconocedor | null>(null);
   const alTexto = useRef(onTexto);
@@ -90,31 +109,49 @@ export function BotonDictado({
   useEffect(() => () => reconocedor.current?.stop(), []);
 
   useEffect(() => {
-    if (deshabilitado) reconocedor.current?.stop();
-  }, [deshabilitado]);
+    if (deshabilitado || plegado) reconocedor.current?.stop();
+  }, [deshabilitado, plegado]);
 
   if (!disponible) return null;
 
   const empezar = () => {
     const Constructor = constructorReconocedor();
     if (!Constructor) return;
-    const r = new Constructor();
-    r.lang = 'es-CO';
-    r.continuous = true;
-    r.interimResults = false;
-    r.onresult = evento => {
-      for (let i = evento.resultIndex; i < evento.results.length; i++) {
-        const resultado = evento.results[i]!;
-        if (resultado.isFinal) alTexto.current(resultado[0].transcript.trim());
-      }
-    };
-    r.onend = () => setEscuchando(false);
-    r.onerror = () => setEscuchando(false);
-    reconocedor.current = r;
+    setError(null);
     try {
-      r.start();
+      const r = new Constructor();
+      r.lang = 'es-CO';
+      r.continuous = true;
+      r.interimResults = false;
+      r.onresult = evento => {
+        for (let i = evento.resultIndex; i < evento.results.length; i++) {
+          const resultado = evento.results[i]!;
+          if (resultado.isFinal) alTexto.current(resultado[0].transcript.trim());
+        }
+      };
+      const terminar = () => {
+        if (reconocedor.current !== r) return;
+        reconocedor.current = null;
+        setEscuchando(false);
+      };
+      r.onend = terminar;
+      r.onerror = evento => {
+        if (reconocedor.current !== r) return;
+        if (evento.error !== 'aborted') setError(explicarError(evento.error));
+        terminar();
+      };
+      reconocedor.current = r;
       setEscuchando(true);
-    } catch {
+      r.start();
+    } catch (causa) {
+      reconocedor.current = null;
+      setError(
+        explicarError(
+          causa instanceof DOMException && causa.name === 'NotAllowedError'
+            ? 'not-allowed'
+            : 'inicio'
+        )
+      );
       setEscuchando(false);
     }
   };
@@ -139,24 +176,40 @@ export function BotonDictado({
   };
 
   return (
-    <Button
-      type="button"
-      variant="outline"
-      size="icon-lg"
-      className={cn('relative mb-5', escuchando && 'border-terracota text-terracota')}
-      onClick={alternar}
-      disabled={deshabilitado && !escuchando}
-      aria-pressed={escuchando}
-      aria-label={escuchando ? 'Dejar de dictar' : 'Dictar tu intervención'}
-      title={escuchando ? 'Dejar de dictar' : 'Dictar tu intervención'}
-    >
-      {escuchando ? <MicOff aria-hidden /> : <Mic aria-hidden />}
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        size="icon-lg"
+        className={cn(
+          'relative mb-5',
+          plegado && 'hidden',
+          escuchando && 'border-salvia-oscuro bg-salvia-suave text-salvia-oscuro'
+        )}
+        onClick={alternar}
+        disabled={deshabilitado && !escuchando}
+        aria-pressed={escuchando}
+        aria-label={escuchando ? 'Dejar de dictar' : 'Dictar tu intervención'}
+        title={escuchando ? 'Dejar de dictar' : 'Dictar tu intervención'}
+      >
+        {escuchando ? <MicOff aria-hidden /> : <Mic aria-hidden />}
+        {escuchando && (
+          <span
+            aria-hidden
+            className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-salvia-oscuro motion-safe:animate-pulse"
+          />
+        )}
+      </Button>
       {escuchando && (
-        <span
-          aria-hidden
-          className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-terracota motion-safe:animate-pulse"
-        />
+        <p role="status" className="order-last w-full text-sm font-medium text-salvia-oscuro">
+          Micrófono activo
+        </p>
       )}
-    </Button>
+      {error && (
+        <p role="alert" className="order-last w-full px-1 text-sm text-destructive">
+          {error}
+        </p>
+      )}
+    </>
   );
 }

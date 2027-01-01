@@ -59,7 +59,7 @@ export function PistaFaro({
         <button
           type="button"
           className={cn(
-            'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[0.75rem] leading-tight font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid',
+            'inline-flex min-h-6 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[0.75rem] leading-tight font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid',
             enMadera
               ? 'border-laton/40 bg-sidebar-accent text-laton-texto hover:border-laton/70 hover:text-sidebar-foreground focus-visible:outline-laton-claro'
               : 'border-ambar/35 bg-ambar-suave/75 text-ambar hover:bg-ambar-suave focus-visible:outline-ring',

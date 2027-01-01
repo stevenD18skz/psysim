@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatearVencimientoCodigo, tiempoRelativo } from './fechas';
+import { formatearHora, formatearVencimientoCodigo, tiempoRelativo } from './fechas';
+
+describe('formatearHora', () => {
+  it('da la hora de Colombia y no deja que «p. m.» se parta al final de una línea', () => {
+    const hora = formatearHora('2027-01-01T20:42:00Z');
+    expect(hora.replace(/\u00a0/g, ' ')).toBe('3:42 p. m.');
+    expect(hora).not.toContain(' ');
+  });
+});
 
 describe('formatearVencimientoCodigo', () => {
   const ahora = new Date('2026-11-17T15:00:00-05:00');

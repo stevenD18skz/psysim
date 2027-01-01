@@ -15,10 +15,10 @@ const SESION_ID = '44444444-4444-4444-8444-444444444444';
 const QUINCE_MIN = 15 * 60;
 
 /** El componente (o el hook) y el store del mismo provider, para fijar el tiempo de consulta. */
-function montar({ indicador = false, activo = true } = {}) {
+function montar({ indicador = false, activo = true, soloAvisos = false } = {}) {
   const envoltorio = ({ children }: { children: ReactNode }) => (
     <AppStoreProvider>
-      {indicador && <IndicadorConsulta />}
+      {indicador && <IndicadorConsulta soloAvisos={soloAvisos} />}
       {children}
     </AppStoreProvider>
   );
@@ -76,10 +76,26 @@ describe('IndicadorConsulta', () => {
     expect(indicador()).toHaveAttribute('data-fase', 'por_terminar');
     expect(screen.getByRole('status')).toHaveTextContent('Quedan 3 minutos de consulta');
 
-    await avanzar(180_000);
+    await avanzar(125_000);
+    expect(indicador()).toHaveTextContent('Queda 1 minuto de consulta');
+
+    await avanzar(55_000);
     expect(indicador()).toHaveAttribute('data-fase', 'cumplida');
     expect(indicador()).toHaveTextContent('Es momento de cerrar la consulta');
     expect(indicador()).not.toHaveTextContent(/\d+:\d+|segundos/);
+  });
+
+  it('con los controles ocultos mantiene los dos avisos y su región de estado', async () => {
+    const { result } = montar({ indicador: true, soloAvisos: true });
+    fijar(result.current, QUINCE_MIN - 181);
+    const anuncio = screen.getByRole('status');
+    expect(screen.queryByText(/Quedan/)).toBeNull();
+    await avanzar(1000);
+    expect(anuncio).toHaveTextContent('Quedan 3 minutos');
+    expect(screen.getByTestId('tiempo-consulta')).toHaveClass('bg-ambar-suave');
+    await avanzar(180_000);
+    expect(anuncio).toHaveTextContent('Es momento de cerrar la consulta');
+    expect(screen.getByTestId('tiempo-consulta')).not.toHaveTextContent(/segundos/);
   });
 
   it('sin dato del servidor no muestra nada', () => {

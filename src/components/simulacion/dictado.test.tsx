@@ -49,3 +49,76 @@ it('solicita consentimiento de dictado a cada cuenta aunque el equipo ya hubiera
   expect(pedirOtra).toHaveBeenCalledOnce();
   expect(empezar).toHaveBeenCalledTimes(1);
 });
+
+it.each([
+  ['not-allowed', /permiso/],
+  ['audio-capture', /conectado/],
+  ['no-speech', /Acércate/],
+  ['network', /conexión/],
+  ['desconocido', /Inténtalo/],
+] as const)('explica %s y conserva solo frases completas', (error, salida) => {
+  class Voz {
+    static actual: Voz;
+    interimResults = true;
+    onresult!: (evento: {
+      resultIndex: number;
+      results: { isFinal: boolean; 0: { transcript: string } }[];
+    }) => void;
+    onerror!: (evento: { error: string }) => void;
+    start() {
+      Voz.actual = this;
+    }
+    stop = vi.fn();
+  }
+  vi.stubGlobal('SpeechRecognition', Voz);
+  localStorage.setItem('psysim:dictado-aceptado:v1:cuenta', '1');
+  const onTexto = vi.fn();
+  render(
+    <BotonDictado
+      cuentaId="cuenta"
+      deshabilitado={false}
+      onTexto={onTexto}
+      onPedirAceptacion={vi.fn()}
+    />
+  );
+  fireEvent.click(screen.getByRole('button'));
+  const voz = Voz.actual;
+  expect(voz.interimResults).toBe(false);
+  expect(screen.getByRole('status')).toHaveTextContent('Micrófono activo');
+  expect(screen.getByRole('button')).toHaveClass('bg-salvia-suave');
+  act(() => {
+    voz.onresult({
+      resultIndex: 0,
+      results: [
+        { isFinal: true, 0: { transcript: 'Frase completa' } },
+        { isFinal: false, 0: { transcript: 'Texto provisional' } },
+      ],
+    });
+    voz.onerror({ error });
+  });
+  expect(onTexto.mock.calls).toEqual([['Frase completa']]);
+  expect(screen.getByRole('alert')).toHaveTextContent(salida);
+  expect(screen.getByRole('button')).toHaveAttribute('aria-pressed', 'false');
+});
+
+it('explica un fallo al iniciar el dictado', () => {
+  vi.stubGlobal(
+    'SpeechRecognition',
+    class {
+      start() {
+        throw new Error();
+      }
+    }
+  );
+  localStorage.setItem('psysim:dictado-aceptado:v1:cuenta', '1');
+  render(
+    <BotonDictado
+      cuentaId="cuenta"
+      deshabilitado={false}
+      onTexto={vi.fn()}
+      onPedirAceptacion={vi.fn()}
+    />
+  );
+  fireEvent.click(screen.getByRole('button'));
+  expect(screen.getByRole('alert')).toHaveTextContent(/Inténtalo de nuevo/);
+});
