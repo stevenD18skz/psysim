@@ -11,6 +11,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
 } from '@/components/ui/dialog';
 
 /**
@@ -29,46 +30,44 @@ export function BotonFinalizar({
   const [abierto, setAbierto] = useState(false);
 
   return (
-    <>
-      <Button
-        variant="outline"
-        size="sm"
-        className="pointer-events-auto bg-card/90 font-semibold backdrop-blur"
-        onClick={() => {
-          // Con el ratón capturado no se puede usar el diálogo: se libera primero.
-          document.exitPointerLock?.();
-          setAbierto(true);
-        }}
-        disabled={deshabilitado || finalizando}
-        title={deshabilitado ? 'Espera a que el paciente termine de responder.' : undefined}
-      >
-        {finalizando ? <Loader2 className="animate-spin" aria-hidden /> : <Flag aria-hidden />}
-        {finalizando ? 'Terminando…' : 'Terminar práctica'}
-      </Button>
-      <Dialog open={abierto} onOpenChange={setAbierto}>
-        <DialogContent role="alertdialog" className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>¿Terminar la práctica?</DialogTitle>
-            <DialogDescription>
-              No se puede reanudar. Tu docente leerá la conversación y te dejará sus comentarios.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setAbierto(false)} disabled={finalizando}>
-              Seguir practicando
-            </Button>
-            <Button
-              onClick={() => {
-                setAbierto(false);
-                onFinalizar();
-              }}
-              disabled={finalizando}
-            >
-              Terminar práctica
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
+    <Dialog open={abierto} onOpenChange={setAbierto}>
+      <DialogTrigger asChild>
+        <Button
+          size="sm"
+          className="pointer-events-auto font-semibold"
+          onClick={() => {
+            // Con el ratón capturado no se puede usar el diálogo: se libera primero.
+            document.exitPointerLock?.();
+          }}
+          disabled={deshabilitado || finalizando}
+          title={deshabilitado ? 'Espera a que el paciente termine de responder.' : undefined}
+        >
+          {finalizando ? <Loader2 className="animate-spin" aria-hidden /> : <Flag aria-hidden />}
+          {finalizando ? 'Terminando…' : 'Terminar práctica'}
+        </Button>
+      </DialogTrigger>
+      <DialogContent role="alertdialog" className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>¿Terminar la práctica?</DialogTitle>
+          <DialogDescription>
+            No se puede reanudar. Tu docente leerá la conversación y te dejará sus comentarios.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setAbierto(false)} disabled={finalizando}>
+            Seguir practicando
+          </Button>
+          <Button
+            onClick={() => {
+              setAbierto(false);
+              onFinalizar();
+            }}
+            disabled={finalizando}
+          >
+            Terminar práctica
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

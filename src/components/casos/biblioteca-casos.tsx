@@ -111,7 +111,7 @@ export function BibliotecaCasos({
                     <dd>
                       <Link
                         href={`/sesiones?caso=${encodeURIComponent(caso.codigo)}`}
-                        className="relative z-10 rounded-full bg-ambar-suave px-2 py-0.5 text-xs font-medium text-ambar hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
+                        className="relative z-10 inline-flex min-h-6 items-center rounded-full bg-ambar-suave px-2 py-0.5 text-xs font-medium text-ambar hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
                       >
                         {uso[caso.id]!.porRevisar} por revisar
                       </Link>

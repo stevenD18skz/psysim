@@ -78,6 +78,44 @@ export function estaPorRevisar(sesion: DatosEstado): boolean {
   );
 }
 
+/** Acción principal de una fila de Revisiones o del historial para el docente. */
+export function accionRevisionDocente(sesion: DatosEstado): string {
+  if (sesion.estado === 'en_curso') return 'Ver estado';
+  if (sesion.retroalimentacion?.publicada) return 'Ver revisión';
+  if (sesion.retroalimentacion) return 'Continuar revisión';
+  if (!estaPorRevisar(sesion)) return 'Ver detalle';
+  return 'Revisar';
+}
+
+/**
+ * Elige la práctica cuya retroalimentación fue publicada más recientemente (`publicadaEn`, con
+ * `fin` o `inicio` como respaldo). Conserva intacto el orden cronológico de la lista original.
+ */
+export function ultimaRetroalimentacionPublicada<
+  T extends {
+    inicio: string;
+    fin: string | null;
+    retroalimentacion: { publicada: boolean; publicadaEn?: string | null } | null;
+  },
+>(practicas: readonly T[]): T | null {
+  let elegida: T | null = null;
+  let fechaElegida = -Infinity;
+
+  for (const practica of practicas) {
+    if (!practica.retroalimentacion?.publicada) continue;
+    const marca = Date.parse(
+      practica.retroalimentacion.publicadaEn ?? practica.fin ?? practica.inicio
+    );
+    const valor = Number.isNaN(marca) ? -Infinity : marca;
+    if (elegida === null || valor > fechaElegida) {
+      elegida = practica;
+      fechaElegida = valor;
+    }
+  }
+
+  return elegida;
+}
+
 /** Filtros por estado de una lista de prácticas (ficha del estudiante, Mis prácticas). */
 export const FILTROS_PRACTICAS = [
   { valor: 'todas', etiqueta: 'Todas', predicado: () => true },

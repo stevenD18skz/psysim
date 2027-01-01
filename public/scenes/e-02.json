@@ -14,23 +14,444 @@
     }
   },
   "mobiliario": [
-    { "id": "alfombra", "tipo": "alfombra", "posicion": [0.3, 0, -1], "color": "#8fa8a3", "colision": false },
-    { "id": "sillon-paciente", "tipo": "sillon", "posicion": [0.3, 0, -2.05], "rotacion": -10, "color": "#8f9a8a" },
-    { "id": "mesa-auxiliar", "tipo": "mesa-auxiliar", "posicion": [1.25, 0, -2.2], "color": "#7a5f4a" },
-    { "id": "mesa-centro", "tipo": "mesa-centro", "posicion": [0.3, 0, -0.85], "color": "#7a5f4a" },
-    { "id": "escritorio", "tipo": "escritorio", "posicion": [-2.3, 0, 1.9], "rotacion": 90, "color": "#a07a58" },
-    { "id": "estanteria", "tipo": "estanteria", "posicion": [-2.78, 0, -1.2], "rotacion": 90, "color": "#7a5f4a" },
-    { "id": "planta-ventana", "tipo": "planta", "posicion": [2.5, 0, -3.0] },
-    { "id": "planta-escritorio", "tipo": "planta", "posicion": [-2.5, 0, 3.0], "escala": 0.75 },
-    { "id": "lampara", "tipo": "lampara-pie", "posicion": [-0.7, 0, -2.4], "color": "#eef0e6" },
-    { "id": "ventana", "tipo": "ventana", "posicion": [1.6, 1.55, -3.49], "colision": false },
-    { "id": "cuadro", "tipo": "cuadro", "posicion": [-1.2, 1.7, -3.49], "color": "#8fa8a3", "colision": false },
-    { "id": "reloj", "tipo": "reloj", "posicion": [2.99, 2.05, 0.5], "rotacion": -90, "colision": false }
+    {
+      "id": "alfombra",
+      "tipo": "alfombra",
+      "variante": "rombos",
+      "posicion": [
+        0.3,
+        0,
+        -1.05
+      ],
+      "color": "#8fa8a3",
+      "colision": false
+    },
+    {
+      "id": "sillon-paciente",
+      "tipo": "sillon",
+      "posicion": [
+        0.3,
+        0,
+        -2.05
+      ],
+      "rotacion": -10,
+      "color": "#8f9a8a"
+    },
+    {
+      "id": "mesa-auxiliar",
+      "tipo": "mesa-auxiliar",
+      "posicion": [
+        1.25,
+        0,
+        -2.2
+      ],
+      "color": "#a8825c"
+    },
+    {
+      "id": "mesa-centro",
+      "tipo": "mesa-centro",
+      "posicion": [
+        0.3,
+        0,
+        -0.85
+      ],
+      "color": "#a8825c"
+    },
+    {
+      "id": "ventana",
+      "tipo": "ventana",
+      "posicion": [
+        1.6,
+        1.55,
+        -3.49
+      ],
+      "colision": false
+    },
+    {
+      "id": "panel",
+      "tipo": "panel",
+      "posicion": [
+        -0.56,
+        0,
+        -3.49
+      ],
+      "color": "#c9a67e",
+      "colision": false
+    },
+    {
+      "id": "cuadro-piedras",
+      "tipo": "cuadro",
+      "variante": "cuadro-piedras",
+      "posicion": [
+        -0.85,
+        1.72,
+        -3.42
+      ],
+      "escala": 1.0,
+      "color": "#7f9a98",
+      "colision": false
+    },
+    {
+      "id": "lampara-tripode",
+      "tipo": "lampara-pie",
+      "variante": "lampara-tripode",
+      "posicion": [
+        -0.72,
+        0,
+        -2.55
+      ],
+      "color": "#f3e6cb"
+    },
+    {
+      "id": "lampara-techo",
+      "tipo": "lampara-colgante",
+      "posicion": [
+        0,
+        2.8,
+        -0.5
+      ],
+      "color": "#f3e6cb",
+      "colision": false
+    },
+    {
+      "id": "ficus-lira",
+      "tipo": "planta",
+      "variante": "ficus-lira",
+      "posicion": [
+        -2.4,
+        0,
+        -2.95
+      ]
+    },
+    {
+      "id": "helecho",
+      "tipo": "planta",
+      "variante": "helecho",
+      "posicion": [
+        2.52,
+        0,
+        -2.95
+      ],
+      "color": "#dfe3da"
+    },
+    {
+      "id": "planta-colgante",
+      "tipo": "planta",
+      "variante": "planta-colgante",
+      "posicion": [
+        2.55,
+        2.8,
+        -2.45
+      ],
+      "escala": 0.9,
+      "colision": false
+    },
+    {
+      "id": "estanteria",
+      "tipo": "estanteria",
+      "posicion": [
+        -2.78,
+        0,
+        -1.45
+      ],
+      "rotacion": 90,
+      "color": "#a8825c"
+    },
+    {
+      "id": "aparador",
+      "tipo": "aparador",
+      "posicion": [
+        -2.74,
+        0,
+        0.1
+      ],
+      "rotacion": 90,
+      "color": "#b8926a"
+    },
+    {
+      "id": "lampara-hongo",
+      "tipo": "decoracion",
+      "variante": "lampara-hongo",
+      "posicion": [
+        -2.74,
+        0.7,
+        -0.42
+      ],
+      "rotacion": 90,
+      "color": "#e8cf9f",
+      "colision": false
+    },
+    {
+      "id": "florero",
+      "tipo": "decoracion",
+      "variante": "florero",
+      "posicion": [
+        -2.74,
+        0.7,
+        0.62
+      ],
+      "rotacion": 90,
+      "color": "#9fb3ae",
+      "colision": false
+    },
+    {
+      "id": "portarretratos",
+      "tipo": "decoracion",
+      "variante": "portarretratos",
+      "posicion": [
+        -2.74,
+        0.7,
+        0.1
+      ],
+      "rotacion": 90,
+      "colision": false
+    },
+    {
+      "id": "cuadro-montes",
+      "tipo": "cuadro",
+      "variante": "cuadro-montes",
+      "posicion": [
+        -2.99,
+        1.68,
+        0.1
+      ],
+      "rotacion": 90,
+      "escala": 1.05,
+      "color": "#8fa8a3",
+      "colision": false
+    },
+    {
+      "id": "escritorio",
+      "tipo": "escritorio",
+      "posicion": [
+        -2.3,
+        0,
+        1.95
+      ],
+      "rotacion": 90,
+      "color": "#b8926a"
+    },
+    {
+      "id": "silla-escritorio",
+      "tipo": "silla",
+      "posicion": [
+        -1.67,
+        0,
+        2.05
+      ],
+      "rotacion": -102,
+      "color": "#8fa8a3"
+    },
+    {
+      "id": "lampara-escritorio",
+      "tipo": "decoracion",
+      "variante": "lampara-escritorio",
+      "posicion": [
+        -2.47,
+        0.755,
+        1.79
+      ],
+      "rotacion": 90,
+      "colision": false
+    },
+    {
+      "id": "suculenta",
+      "tipo": "decoracion",
+      "variante": "suculenta",
+      "posicion": [
+        -2.54,
+        0.755,
+        2.43
+      ],
+      "colision": false
+    },
+    {
+      "id": "cuadro-rama",
+      "tipo": "cuadro",
+      "variante": "cuadro-rama",
+      "posicion": [
+        -2.99,
+        1.66,
+        1.95
+      ],
+      "rotacion": 90,
+      "escala": 0.95,
+      "colision": false
+    },
+    {
+      "id": "hojas-anchas",
+      "tipo": "planta",
+      "variante": "hojas-anchas",
+      "posicion": [
+        -2.5,
+        0,
+        3.05
+      ],
+      "escala": 0.75
+    },
+    {
+      "id": "repisa",
+      "tipo": "repisa",
+      "posicion": [
+        2.99,
+        1.6,
+        -1.75
+      ],
+      "rotacion": -90,
+      "color": "#b8926a",
+      "colision": false
+    },
+    {
+      "id": "puf",
+      "tipo": "puf",
+      "posicion": [
+        2.38,
+        0,
+        -1.45
+      ],
+      "color": "#d3b27c"
+    },
+    {
+      "id": "sofa",
+      "tipo": "sofa",
+      "posicion": [
+        2.55,
+        0,
+        0.75
+      ],
+      "rotacion": -90,
+      "color": "#c9c0b0"
+    },
+    {
+      "id": "manta",
+      "tipo": "decoracion",
+      "variante": "manta",
+      "posicion": [
+        2.55,
+        0,
+        0.75
+      ],
+      "rotacion": -90,
+      "color": "#8fa8a3",
+      "colision": false
+    },
+    {
+      "id": "alfombra-sofa",
+      "tipo": "alfombra",
+      "variante": "rayas",
+      "posicion": [
+        1.721,
+        0,
+        0.8
+      ],
+      "rotacion": -90,
+      "escala": 0.95,
+      "color": "#8a9d98",
+      "colision": false
+    },
+    {
+      "id": "cuadro-olas",
+      "tipo": "cuadro",
+      "variante": "cuadro-olas",
+      "posicion": [
+        2.99,
+        1.7,
+        0.42
+      ],
+      "rotacion": -90,
+      "escala": 1.05,
+      "color": "#7f9a98",
+      "colision": false
+    },
+    {
+      "id": "cuadro-hojas",
+      "tipo": "cuadro",
+      "variante": "cuadro-hojas",
+      "posicion": [
+        2.99,
+        1.7,
+        1.08
+      ],
+      "rotacion": -90,
+      "escala": 1.05,
+      "colision": false
+    },
+    {
+      "id": "lampara-arco",
+      "tipo": "lampara-pie",
+      "variante": "lampara-arco",
+      "posicion": [
+        2.68,
+        0,
+        2.1
+      ],
+      "rotacion": 124,
+      "color": "#d9b87c"
+    },
+    {
+      "id": "reloj",
+      "tipo": "reloj",
+      "posicion": [
+        2.98,
+        1.95,
+        2.75
+      ],
+      "rotacion": -90,
+      "colision": false
+    },
+    {
+      "id": "espejo",
+      "tipo": "espejo",
+      "posicion": [
+        -1.0,
+        0,
+        3.49
+      ],
+      "rotacion": 180
+    },
+    {
+      "id": "perchero",
+      "tipo": "perchero",
+      "posicion": [
+        1.85,
+        0,
+        3.15
+      ],
+      "color": "#b8926a"
+    },
+    {
+      "id": "libros",
+      "tipo": "decoracion",
+      "variante": "libros",
+      "posicion": [
+        0.34,
+        0.425,
+        -0.84
+      ],
+      "rotacion": 20,
+      "colision": false
+    },
+    {
+      "id": "suculenta-2",
+      "tipo": "decoracion",
+      "variante": "suculenta",
+      "posicion": [
+        0.7,
+        0.425,
+        -0.98
+      ],
+      "escala": 0.85,
+      "colision": false
+    }
   ],
   "npc": {
     "personaje": "tomas",
-    "alturaAsiento": 0.56,
-    "posicion": [0.3, 0, -2],
+    "alturaAsiento": 0.48,
+    "posicion": [
+      0.3,
+      0,
+      -2
+    ],
     "rotacion": -10,
     "postura": "sentado",
     "colorRopa": "#4e6a8a",
@@ -38,20 +459,75 @@
     "colorCabello": "#2f2520"
   },
   "camara": {
-    "posicion": [0, 1.6, 2.7],
-    "mirarA": [0.3, 1.05, -2],
+    "posicion": [
+      0,
+      1.6,
+      2.7
+    ],
+    "mirarA": [
+      0.3,
+      1.05,
+      -2
+    ],
     "fov": 60
   },
   "navegacion": {
-    "limites": { "min": [-2.7, 1.2, -3.2], "max": [2.7, 2, 3.2] },
+    "limites": {
+      "min": [
+        -2.7,
+        1.2,
+        -3.2
+      ],
+      "max": [
+        2.7,
+        2,
+        3.2
+      ]
+    },
     "radioJugador": 0.3,
     "velocidad": 2
   },
   "iluminacion": {
     "fondo": "#eef0ec",
-    "ambiental": { "intensidad": 0.4, "color": "#f4f6f2" },
-    "hemisferica": { "intensidad": 0.7, "cielo": "#f2f6ff", "suelo": "#8a7a6a" },
-    "direccional": { "intensidad": 2, "color": "#fff3de", "posicion": [3, 5, -5] },
-    "puntuales": []
+    "ambiental": {
+      "intensidad": 0.4,
+      "color": "#f4f6f2"
+    },
+    "hemisferica": {
+      "intensidad": 0.62,
+      "cielo": "#f2f6ff",
+      "suelo": "#8a7a6a"
+    },
+    "direccional": {
+      "intensidad": 1.85,
+      "color": "#fff3de",
+      "posicion": [
+        3,
+        5,
+        -5
+      ]
+    },
+    "puntuales": [
+      {
+        "posicion": [
+          -0.72,
+          1.15,
+          -2.35
+        ],
+        "color": "#ffdcae",
+        "intensidad": 1.4,
+        "distancia": 4
+      },
+      {
+        "posicion": [
+          -2.45,
+          1.05,
+          -0.42
+        ],
+        "color": "#ffd29a",
+        "intensidad": 1.3,
+        "distancia": 3.5
+      }
+    ]
   }
 }

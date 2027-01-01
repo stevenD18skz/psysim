@@ -217,7 +217,7 @@ export default async function EstudiantePage({
                 className="size-9 text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground sm:size-7"
               />
             </span>
-            <span aria-hidden className="text-sidebar-muted/50">
+            <span aria-hidden className="text-sidebar-muted/50 max-sm:hidden">
               ·
             </span>
             <span className="inline-flex items-center gap-1.5 break-all">
@@ -236,7 +236,7 @@ export default async function EstudiantePage({
             </span>
             {metricas.ultimaSesion && (
               <>
-                <span aria-hidden className="text-sidebar-muted/50">
+                <span aria-hidden className="text-sidebar-muted/50 max-sm:hidden">
                   ·
                 </span>
                 <span className="tabular-nums">
@@ -265,7 +265,7 @@ export default async function EstudiantePage({
                       ? 'Sin prácticas aún'
                       : `${metricas.finalizadas} terminadas · ${textoCasos}`,
               ayuda:
-                'Total de entrevistas registradas. Las terminadas (o con al menos 3 intervenciones) esperan tu retroalimentación.',
+                'Total de entrevistas registradas. Las terminadas, o interrumpidas con al menos 1 intervención, esperan tu retroalimentación.',
               tono:
                 metricas.enCurso > 0
                   ? 'activo'
@@ -334,7 +334,9 @@ export default async function EstudiantePage({
                   <span className="font-medium text-foreground/90">
                     {sesionEnCurso.escenario.titulo}
                   </span>
-                  <span aria-hidden>·</span>
+                  <span aria-hidden className="max-sm:hidden">
+                    ·
+                  </span>
                   <span className="tabular-nums">
                     Inició {tiempoRelativo(sesionEnCurso.inicio, ahora)}
                   </span>
@@ -395,7 +397,7 @@ export default async function EstudiantePage({
             {pendienteMasAntigua && (
               <Link
                 href={`/sesiones/${pendienteMasAntigua.id}`}
-                className="inline-flex items-center gap-1 rounded-md text-sm font-semibold text-ambar underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
+                className="inline-flex min-h-6 items-center gap-1 rounded-md text-sm font-semibold text-ambar underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
               >
                 {pendientesRevision.length === 1 ? 'Revisar pendiente' : 'Revisar la más antigua'}
                 <ArrowRight className="size-4" aria-hidden />
@@ -403,11 +405,11 @@ export default async function EstudiantePage({
             )}
           </div>
           {sesiones.length > 0 && (
-            <div className="w-full overflow-x-auto rounded-xl border bg-card p-1 sm:w-fit">
+            <div className="w-full rounded-xl border bg-card p-1 sm:w-fit">
               <PistaSegmentada
                 elemento="nav"
                 aria-label="Filtrar prácticas por estado"
-                className="flex gap-1"
+                className="grid grid-cols-2 gap-1 sm:flex sm:flex-wrap"
                 claseIndicador="rounded-lg bg-nogal"
               >
                 {FILTROS_PRACTICAS.map(f => {
@@ -420,7 +422,7 @@ export default async function EstudiantePage({
                       scroll={false}
                       aria-current={activo ? 'page' : undefined}
                       className={cn(
-                        'flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors duration-300 ease-salida focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid sm:min-h-9',
+                        'flex min-h-11 items-center justify-between gap-2 rounded-lg px-3 text-sm font-medium transition-colors duration-300 ease-salida focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid sm:min-h-9 sm:shrink-0 sm:justify-start',
                         activo
                           ? 'bg-nogal text-lino'
                           : 'text-muted-foreground hover:bg-muted hover:text-foreground'

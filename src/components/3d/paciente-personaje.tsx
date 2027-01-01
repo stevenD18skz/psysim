@@ -125,6 +125,15 @@ export function PacientePersonaje({ npc, personaje }: { npc: ConfigNpc; personaj
   return (
     <>
       <primitive object={animador.modelo} />
+      {/* Luz de relleno desde el lado del estudiante: sin ella, a contraluz de la ventana no se
+          leería el rostro. Alcanza solo al paciente y no proyecta sombras. */}
+      <pointLight
+        position={[0.35, animador.alturaOjos + 0.35, 1.35]}
+        color="#ffe9d2"
+        intensity={2.4}
+        distance={2.6}
+        decay={1.6}
+      />
       <mesh position={centro}>
         <boxGeometry args={[tamano.x, tamano.y, tamano.z]} />
         <meshBasicMaterial visible={false} />

@@ -63,3 +63,6 @@ taiga*.json
 
 # capturas de scripts/capturar-escenas.mjs
 /tmp-capturas
+
+# scripts de Blender (Python)
+__pycache__/

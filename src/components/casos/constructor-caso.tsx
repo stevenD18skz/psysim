@@ -286,7 +286,7 @@ export function ConstructorCaso({
             >
               <p className="text-sm">
                 <span className="font-semibold">Tienes un borrador sin guardar</span> de{' '}
-                {formatearFechaHora(borrador.guardadoEn)}. ¿Quieres retomarlo?
+                {formatearFechaHora(borrador.guardadoEn)} ¿Quieres retomarlo?
               </p>
               <div className="flex gap-2">
                 <Button type="button" size="sm" variant="outline" onClick={descartar}>

@@ -63,7 +63,7 @@ export function BarraEstudiante({ sesionEnCurso }: { sesionEnCurso: string | nul
           </Link>
         </nav>
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-1 sm:gap-2">
           <DialogoManual>
             <button
               type="button"
@@ -95,7 +95,8 @@ export function BarraEstudiante({ sesionEnCurso }: { sesionEnCurso: string | nul
               href={`/simulacion?sesion=${sesionEnCurso}`}
               className="flex h-9 items-center gap-2 rounded-lg bg-laton px-3 text-sm font-semibold text-[#1f1b17] outline-hidden hover:bg-laton-claro focus-visible:ring-2 focus-visible:ring-lino focus-visible:ring-offset-2 focus-visible:ring-offset-nogal"
             >
-              <IndicadorEnVivo className="size-4 text-nogal" />
+              {/* En un celular angosto no cabe todo: el botón dorado ya dice que hay algo abierto. */}
+              <IndicadorEnVivo className="hidden size-4 text-nogal min-[26rem]:block" />
               <span>
                 Continuar <span className="hidden sm:inline">práctica</span>
               </span>
@@ -123,7 +124,7 @@ export function BarraEstudiante({ sesionEnCurso }: { sesionEnCurso: string | nul
                     {perfil.nombre.split(' ')[0]}
                   </span>
                   <ChevronDown
-                    className="size-4 text-sidebar-muted transition-transform duration-200 ease-salida group-data-[state=open]/cuenta:rotate-180"
+                    className="hidden size-4 text-sidebar-muted transition-transform duration-200 ease-salida group-data-[state=open]/cuenta:rotate-180 sm:block"
                     aria-hidden
                   />
                 </DropdownMenuTrigger>

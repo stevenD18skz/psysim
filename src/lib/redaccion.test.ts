@@ -71,6 +71,13 @@ function infractores(
 }
 
 describe('redacción de la interfaz (docs/guia-de-redaccion.md)', () => {
+  it('no pone otro punto después de una hora, que ya termina en «p. m.»', () => {
+    const doblePunto = archivos(path.join(RAIZ, 'src')).filter(ruta =>
+      /\{\s*formatear(Fecha)?Hora\([^{}]*\)\s*\}\./.test(readFileSync(ruta, 'utf8'))
+    );
+    expect(doblePunto).toEqual([]);
+  });
+
   it('encuentra los textos de la interfaz', () => {
     expect(TEXTOS.length).toBeGreaterThan(800);
   });

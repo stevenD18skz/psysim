@@ -104,6 +104,9 @@ export interface PracticaEstudiante extends SesionHistorial {
   } | null;
   totalAnotaciones: number;
   tieneReflexion: boolean;
+  /** Con la última actividad dan el plazo real de cierre (`vencimientoEfectivo`). */
+  consultaInicio: string | null;
+  duracionMinutos: number;
 }
 
 export interface ResumenPanelEstudiante {
@@ -125,6 +128,7 @@ export const obtenerPanelEstudiante = cache(async (): Promise<ResumenPanelEstudi
       .from('sesion')
       .select(
         `id, estado, comenzada, inicio, fin, escenario_id, ultima_actividad,
+         consulta_inicio, duracion_minutos,
          usuario ( nombre ),
          retroalimentacion ( publicada_en, nota, comentario_general, anotacion ( count ) ),
          reflexion ( actualizado_en ),
@@ -201,6 +205,8 @@ export const obtenerPanelEstudiante = cache(async (): Promise<ResumenPanelEstudi
       intervenciones: fila.intervenciones?.[0]?.count ?? 0,
       totalAnotaciones,
       tieneReflexion,
+      consultaInicio: fila.consulta_inicio,
+      duracionMinutos: fila.duracion_minutos,
     };
   });
 

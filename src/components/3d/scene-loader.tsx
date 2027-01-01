@@ -31,7 +31,8 @@ interface SceneLoaderProps {
  * carga (vía `useProgress`) y un modelo que falla se sustituye por su versión procedural.
  */
 export function SceneLoader({ escena, onBloqueoCambia }: SceneLoaderProps) {
-  const sala = <Sala sala={escena.sala} />;
+  const plafon = !escena.mobiliario.some(mueble => mueble.tipo === 'lampara-colgante');
+  const sala = <Sala sala={escena.sala} plafon={plafon} />;
   // El estudiante solo camina cuando la simulación comenzó (HU-23), mientras no conversa con el
   // paciente y la sesión sigue abierta.
   const movimientoHabilitado = useAppStore(

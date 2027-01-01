@@ -19,6 +19,7 @@ export function EncabezadoPagina({
   volver,
   acciones,
   subbarra,
+  subbarraSoloMovil = false,
   conBordeLateral = true,
   children,
   className,
@@ -29,6 +30,8 @@ export function EncabezadoPagina({
   acciones?: React.ReactNode;
   /** Fila inferior dentro de la franja (pestañas de vista, resumen de catálogo o accesos). */
   subbarra?: React.ReactNode;
+  /** Oculta la subbarra desde `md` (donde el menú lateral ya muestra esos destinos). */
+  subbarraSoloMovil?: boolean;
   /** `false` en vistas de estudiante donde la barra superior cubre todo el ancho sin menú lateral. */
   conBordeLateral?: boolean;
   /** Datos bajo el título (código, correo, estado…). */
@@ -72,7 +75,14 @@ export function EncabezadoPagina({
       </header>
 
       {subbarra && (
-        <div className="border-t border-sidebar-border pt-4 print:hidden">{subbarra}</div>
+        <div
+          className={cn(
+            'border-t border-sidebar-border pt-4 print:hidden',
+            subbarraSoloMovil && 'md:hidden'
+          )}
+        >
+          {subbarra}
+        </div>
       )}
     </MarcoHeroInicio>
   );

@@ -55,7 +55,7 @@ el consultorio.
 ### 2.3 Moverte y conversar
 
 En la primera práctica aparecen pistas junto a los botones, una a la vez y durante 10 segundos.
-Puedes volver a consultar los atajos desde «Controles».
+Puedes omitirlas, y volver a consultar los atajos en «Ajustes y ayuda».
 
 | Acción                          | Cómo                                                                     |
 | ------------------------------- | ------------------------------------------------------------------------ |
@@ -78,7 +78,10 @@ Mientras conversas:
 - «Dictar tu intervención» te permite hablar en lugar de escribir, si tu navegador lo admite.
 - «Ensayar otra respuesta» te deja reformular una intervención: el paciente olvida esa
   intervención y las siguientes, y tu docente las verá como intentos reformulados.
-- En «Ajustes del consultorio» puedes desactivar el ambiente emocional y el sonido.
+- «Plegar conversación» reduce el panel a su encabezado para ver mejor al paciente. Lo que llevabas
+  escrito se conserva.
+- En «Ajustes y ayuda» puedes desactivar el ambiente emocional, cambiar la voz, ver los controles y
+  abrir este manual. El sonido se silencia con su propio botón.
 - Arriba a la izquierda ves los minutos de consulta que quedan. Cuando falten 3 minutos verás
   «Quedan 3 minutos de consulta» y, al cumplirse, «Es momento de cerrar la consulta». Cerrar la
   entrevista te corresponde a ti, como en una consulta real: resume, acuerda lo que sigue y

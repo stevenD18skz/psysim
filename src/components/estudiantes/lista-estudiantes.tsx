@@ -76,12 +76,12 @@ export function ListaEstudiantes({
         {controles}
       </div>
 
-      <div className="relative overflow-x-auto rounded-2xl border bg-card">
-        <table className="w-full text-sm">
+      <div className="relative rounded-2xl border bg-card sm:overflow-x-auto">
+        <table className="block w-full text-sm sm:table">
           <caption className="sr-only">
             Estudiantes registrados con sus prácticas y retroalimentación
           </caption>
-          <thead className="border-b bg-muted/50 text-left text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase ancho-condensado">
+          <thead className="hidden border-b bg-muted/50 text-left text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase ancho-condensado sm:table-header-group">
             <tr>
               <th scope="col" className="px-5 py-4 font-semibold">
                 Estudiante
@@ -103,7 +103,7 @@ export function ListaEstudiantes({
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y">
+          <tbody className="flex flex-col divide-y sm:table-row-group">
             {visibles.map(estudiante => {
               const {
                 id: estudianteId,
@@ -121,16 +121,19 @@ export function ListaEstudiantes({
                   key={estudianteId}
                   data-testid={`fila-${codigo}`}
                   onClick={evento => abrirFicha(evento, ficha)}
-                  className="group/fila cursor-pointer align-middle transition-colors even:bg-muted/30 hover:bg-muted/60 has-[a:focus-visible]:bg-muted/60"
+                  className="group/fila flex cursor-pointer flex-col gap-3 p-4 transition-colors even:bg-muted/30 hover:bg-muted/60 has-[a:focus-visible]:bg-muted/60 sm:table-row sm:p-0 sm:align-middle"
                 >
-                  <th scope="row" className="px-5 py-4 text-left font-normal">
-                    <div className="flex items-center gap-3.5">
+                  <th
+                    scope="row"
+                    className="block p-0 text-left font-normal sm:table-cell sm:px-5 sm:py-4"
+                  >
+                    <div className="flex items-start gap-3 sm:items-center sm:gap-3.5">
                       <AvatarCuenta
                         avatarId={avatarId}
                         nombre={nombre}
-                        className="size-8 text-xs sm:size-10 sm:text-sm"
+                        className="mt-0.5 size-9 shrink-0 text-xs sm:mt-0 sm:size-10 sm:text-sm"
                       />
-                      <div className="flex min-w-0 flex-col gap-0.5">
+                      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                         {/* El enlace sigue ahí para el teclado y los lectores de pantalla; el clic en cualquier punto de la fila hace lo mismo. */}
                         <div className="flex flex-wrap items-center gap-1.5">
                           <Link
@@ -145,9 +148,9 @@ export function ListaEstudiantes({
                             </span>
                           )}
                         </div>
-                        <span className="flex flex-wrap items-center gap-x-2.5 text-xs text-muted-foreground">
+                        <span className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-muted-foreground">
                           <span className="font-mono">{codigo}</span>
-                          <span className="max-w-[16rem] truncate">
+                          <span className="break-all sm:max-w-[16rem] sm:truncate sm:break-normal">
                             {correo ?? 'Agrega su correo institucional para asignarle prácticas'}
                           </span>
                         </span>
@@ -160,39 +163,59 @@ export function ListaEstudiantes({
                       </div>
                     </div>
                   </th>
-                  <td className="px-5 py-4 tabular-nums">
-                    <span className="block font-medium text-foreground">
-                      {metricas.sesiones === 1 ? '1 práctica' : `${metricas.sesiones} prácticas`}
-                    </span>
-                    {metricas.segundosPractica > 0 && (
-                      <span className="block text-xs text-muted-foreground">
-                        {formatearTiempoPractica(metricas.segundosPractica)} acumulados
+                  <td className="block p-0 tabular-nums sm:table-cell sm:px-5 sm:py-4">
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 sm:block">
+                      <span className="font-medium text-foreground sm:block">
+                        {metricas.sesiones === 1 ? '1 práctica' : `${metricas.sesiones} prácticas`}
                       </span>
-                    )}
-                    {metricas.enCurso > 0 && (
-                      <InsigniaEstado
-                        className="mt-1"
-                        estado={{ texto: 'Practicando ahora', tono: 'en-curso' }}
-                      />
-                    )}
-                    {/* En pantallas pequeñas la columna de retroalimentación no cabe: lo pendiente
-                        se muestra aquí. */}
-                    {metricas.pendientesRetroalimentacion > 0 && (
-                      <InsigniaEstado
-                        className="mt-1 md:hidden"
-                        estado={{
-                          texto: `${metricas.pendientesRetroalimentacion} por revisar`,
-                          tono: 'pendiente',
-                        }}
-                      />
-                    )}
-                    {metricas.codigosPendientes > 0 && (
-                      <span className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-                        <KeyRound className="size-3" aria-hidden />
-                        {metricas.codigosPendientes}{' '}
-                        {metricas.codigosPendientes === 1 ? 'código sin usar' : 'códigos sin usar'}
-                      </span>
-                    )}
+                      {metricas.segundosPractica > 0 && (
+                        <span className="text-xs text-muted-foreground sm:block">
+                          {formatearTiempoPractica(metricas.segundosPractica)} acumulados
+                        </span>
+                      )}
+                      {metricas.notaPromedio !== null && (
+                        <span className="text-xs text-muted-foreground sm:hidden">
+                          Nota{' '}
+                          <strong className="font-semibold text-foreground">
+                            {formatearNota(metricas.notaPromedio)}
+                          </strong>
+                        </span>
+                      )}
+                      {metricas.ultimaSesion && (
+                        <span className="text-xs text-muted-foreground sm:hidden">
+                          Última{' '}
+                          {ahora
+                            ? tiempoRelativo(metricas.ultimaSesion, ahora)
+                            : formatearDia(metricas.ultimaSesion)}
+                        </span>
+                      )}
+                      {metricas.enCurso > 0 && (
+                        <InsigniaEstado
+                          className="sm:mt-1"
+                          estado={{ texto: 'Practicando ahora', tono: 'en-curso' }}
+                        />
+                      )}
+                      {/* En pantallas pequeñas la columna de retroalimentación no cabe: lo pendiente
+                          se muestra aquí. */}
+                      {metricas.pendientesRetroalimentacion > 0 && (
+                        <InsigniaEstado
+                          className="sm:mt-1 md:hidden"
+                          estado={{
+                            texto: `${metricas.pendientesRetroalimentacion} por revisar`,
+                            tono: 'pendiente',
+                          }}
+                        />
+                      )}
+                      {metricas.codigosPendientes > 0 && (
+                        <span className="flex items-center gap-1 text-xs text-muted-foreground sm:mt-1">
+                          <KeyRound className="size-3" aria-hidden />
+                          {metricas.codigosPendientes}{' '}
+                          {metricas.codigosPendientes === 1
+                            ? 'código sin usar'
+                            : 'códigos sin usar'}
+                        </span>
+                      )}
+                    </div>
                   </td>
                   <td className="hidden px-5 py-4 md:table-cell">
                     {metricas.pendientesRetroalimentacion > 0 ? (
@@ -242,36 +265,53 @@ export function ListaEstudiantes({
                       <span className="text-muted-foreground">—</span>
                     )}
                   </td>
-                  <td className="px-5 py-4 text-right">
-                    <div className="flex items-center justify-end gap-1.5">
-                      {cuentaVinculada ? (
-                        <Button asChild size="sm" variant="outline">
-                          <Link href={`/configuracion?estudiante=${codigo}`}>
-                            Asignar
-                            <ClipboardPlus aria-hidden />
-                          </Link>
-                        </Button>
-                      ) : (
-                        <DialogoEstudiante
-                          estudiante={estudiante}
-                          onGuardado={() => router.refresh()}
-                          disparador={
-                            <Button size="sm" variant="outline">
-                              <MailPlus aria-hidden />
-                              Agregar correo
-                            </Button>
-                          }
-                        />
-                      )}
-                      <AccionesEstudiante estudiante={estudiante} />
+                  <td className="block border-t border-border/50 pt-3 text-right sm:table-cell sm:border-t-0 sm:px-5 sm:py-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 sm:flex-nowrap sm:justify-end sm:gap-1.5">
+                      <Link
+                        href={ficha}
+                        className="inline-flex min-h-9 items-center rounded-md px-1 text-sm font-semibold text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid sm:hidden"
+                      >
+                        Ver ficha
+                        <span className="sr-only"> de {nombre}</span>
+                      </Link>
+                      <div className="ml-auto flex items-center gap-1.5 sm:ml-0">
+                        {cuentaVinculada ? (
+                          <Button
+                            asChild
+                            size="sm"
+                            variant="outline"
+                            className="min-h-9 sm:min-h-8"
+                          >
+                            <Link href={`/configuracion?estudiante=${codigo}`}>
+                              Asignar
+                              <ClipboardPlus aria-hidden />
+                            </Link>
+                          </Button>
+                        ) : (
+                          <DialogoEstudiante
+                            estudiante={estudiante}
+                            onGuardado={() => router.refresh()}
+                            disparador={
+                              <Button size="sm" variant="outline" className="min-h-9 sm:min-h-8">
+                                <MailPlus aria-hidden />
+                                Agregar correo
+                              </Button>
+                            }
+                          />
+                        )}
+                        <AccionesEstudiante estudiante={estudiante} />
+                      </div>
                     </div>
                   </td>
                 </tr>
               );
             })}
             {visibles.length === 0 && (
-              <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
+              <tr className="block sm:table-row">
+                <td
+                  colSpan={6}
+                  className="block px-4 py-8 text-center text-muted-foreground sm:table-cell"
+                >
                   {vacio}
                 </td>
               </tr>

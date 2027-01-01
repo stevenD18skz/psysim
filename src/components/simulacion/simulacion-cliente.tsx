@@ -3,7 +3,6 @@
 import { useProgress } from '@react-three/drei';
 import {
   AlertTriangle,
-  BookOpen,
   Check,
   Compass,
   Copy,
@@ -29,7 +28,6 @@ import { IndicadorFps } from '@/components/3d/monitor-rendimiento';
 import { audioEspacialStore } from '@/components/3d/oyente-audio';
 import { useEscena } from '@/components/3d/use-escena';
 import { esCampoEditable } from '@/components/3d/use-teclado';
-import { DialogoManual } from '@/components/manual/dialogo-manual';
 import {
   AnuncioPistaPractica,
   PistaPrimeraPractica,
@@ -40,7 +38,6 @@ import { AvisoInactividad } from '@/components/simulacion/aviso-inactividad';
 import { BotonFinalizar } from '@/components/simulacion/boton-finalizar';
 import {
   BotonAjustes,
-  BotonControles,
   BotonOcultarHud,
   BotonSalir,
   TECLA_OCULTAR_HUD,
@@ -49,11 +46,14 @@ import { ConversationPanel } from '@/components/simulacion/conversation-panel';
 import {
   BotonHerramienta,
   type Herramienta,
+  HERRAMIENTAS_CERRADAS,
   HojaRemision,
+  idBotonHerramienta,
   LibretaNotas,
 } from '@/components/simulacion/herramientas-consulta';
-import { HudSesion } from '@/components/simulacion/hud-sesion';
+import { HudSesion, IndicadorConsulta } from '@/components/simulacion/hud-sesion';
 import { InstruccionesCaso } from '@/components/simulacion/instrucciones-caso';
+import { PlazoSalida } from '@/components/simulacion/plazo-salida';
 import { SesionFinalizada } from '@/components/simulacion/sesion-finalizada';
 import { BotonSonido, useSonidoSimulacion } from '@/components/simulacion/sonido-simulacion';
 import { useFinalizarSesion } from '@/components/simulacion/use-finalizar-sesion';
@@ -70,7 +70,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { TooltipProvider } from '@/components/ui/tooltip';
+import { useBordeInferior } from '@/hooks/use-borde-inferior';
 import { confirmarComputador, useEsComputador } from '@/hooks/use-es-computador';
 import { VOZ_POR_DEFECTO } from '@/lib/audio/voz';
 import { estaConversando } from '@/lib/conversacion/estados-npc';
@@ -252,10 +252,7 @@ function Escenario({
     comenzada,
     voz: personaje ? buscarModeloNpc(personaje).voz : VOZ_POR_DEFECTO,
   });
-  const [herramientas, setHerramientas] = useState<Record<Herramienta, boolean>>({
-    remision: false,
-    notas: false,
-  });
+  const [herramientas, setHerramientas] = useState(HERRAMIENTAS_CERRADAS);
   // Esconde los controles (no la conversación) para ver el consultorio despejado.
   const [hudOculto, setHudOculto] = useState(false);
   // Atajo Ctrl + H: mismo efecto que el botón. Con el modificador no estorba al escribir (chat,
@@ -280,15 +277,33 @@ function Escenario({
     return () => window.removeEventListener('keydown', alPulsar);
   }, [puedeOcultarHud]);
   const alternarHerramienta = (herramienta: Herramienta) =>
-    setHerramientas(actual => ({ ...actual, [herramienta]: !actual[herramienta] }));
+    setHerramientas(actual => {
+      const abrir = !actual[herramienta];
+      // En una ventana estrecha las dos hojas no caben lado a lado: abrir una guarda la otra.
+      const caben = window.matchMedia('(min-width: 44rem)').matches;
+      return { ...(caben ? actual : HERRAMIENTAS_CERRADAS), [herramienta]: abrir };
+    });
+  const cerrarHerramienta = (herramienta: Herramienta) => {
+    setHerramientas(actual => ({ ...actual, [herramienta]: false }));
+    document.getElementById(idBotonHerramienta(herramienta))?.focus();
+  };
+  const barra = useRef<HTMLDivElement>(null);
+  const bajoBarra = useBordeInferior(barra);
   const enConsulta = lista && !necesitaInstrucciones && !resumen && !cierre;
   const enEscena = escenaLista && enConsulta;
-  const [manualAbierto, setManualAbierto] = useState(false);
+  const [ajustesAbiertos, setAjustesAbiertos] = useState(false);
   const ayuda = useAyudaPrimeraPractica({
     cuentaId,
     modoTexto,
     activa:
-      primeraPractica && enConsulta && !hudOculto && !manualAbierto && (modoTexto || !conversando),
+      primeraPractica &&
+      enConsulta &&
+      !hudOculto &&
+      !ajustesAbiertos &&
+      !bloqueado &&
+      !herramientas.remision &&
+      !herramientas.notas &&
+      (modoTexto || !conversando),
   });
   useAtajosConversacion(enEscena);
   useFinPorTiempo({ sesionId: sesion.id, activo: enConsulta });
@@ -316,88 +331,79 @@ function Escenario({
       {escenaLista && <VeloEmocional />}
 
       {/* Capa de interfaz: no bloquea los eventos del canvas salvo en sus propios elementos. */}
-      <div inert={!lista} className="pointer-events-none absolute inset-0 z-10 flex flex-col p-4">
-        <div className="flex items-start justify-between gap-4">
-          {!hudOculto && (
+      <div
+        inert={!lista}
+        className={cn(
+          'pointer-events-none absolute inset-0 flex flex-col p-4',
+          // En modo texto y ventana estrecha, la pista llega hasta el panel: pasa por encima.
+          ayuda.actual ? 'z-30' : 'z-10'
+        )}
+      >
+        <div className="flex flex-wrap items-start justify-between gap-2 lg:flex-nowrap lg:gap-4">
+          {hudOculto ? (
+            enConsulta && <IndicadorConsulta soloAvisos />
+          ) : (
             <HudSesion
               sesion={sesion}
               duracionFinalSegundos={resumen?.duracionSegundos}
-              compacto={conversando}
+              compacto={conversando || herramientas.remision}
             />
           )}
-          <TooltipProvider>
-            <div className="ml-auto flex flex-wrap items-start justify-end gap-2">
-              <AnuncioPistaPractica actual={ayuda.actual} />
-              {depuracion && <IndicadorFps />}
-              {!hudOculto && enConsulta && (
-                <>
-                  <PistaPrimeraPractica control="remision" ayuda={ayuda}>
+          <div
+            ref={barra}
+            data-barra-practica
+            className="ml-auto flex flex-wrap items-center justify-end gap-2 lg:shrink-0"
+          >
+            <AnuncioPistaPractica ayuda={ayuda} />
+            {depuracion && <IndicadorFps />}
+            {!hudOculto && enConsulta && (
+              <div
+                role="group"
+                aria-label="Herramientas de consulta"
+                className="flex gap-1 border-r border-card/80 pr-2"
+              >
+                {(['remision', 'notas'] as const).map(herramienta => (
+                  <PistaPrimeraPractica key={herramienta} control={herramienta} ayuda={ayuda}>
                     <BotonHerramienta
-                      herramienta="remision"
-                      abierta={herramientas.remision}
-                      onAlternar={() => alternarHerramienta('remision')}
+                      herramienta={herramienta}
+                      abierta={herramientas[herramienta]}
+                      onAlternar={() => alternarHerramienta(herramienta)}
                     />
                   </PistaPrimeraPractica>
-                  <PistaPrimeraPractica control="notas" ayuda={ayuda}>
-                    <BotonHerramienta
-                      herramienta="notas"
-                      abierta={herramientas.notas}
-                      onAlternar={() => alternarHerramienta('notas')}
-                    />
-                  </PistaPrimeraPractica>
-                </>
-              )}
-              {!hudOculto && <BotonSonido motor={motorAudio} />}
-              {!hudOculto && !modoTexto && <BotonAjustes />}
-              {!hudOculto && !modoTexto && !conversando && (
-                <PistaPrimeraPractica control="controles" ayuda={ayuda}>
-                  <BotonControles />
-                </PistaPrimeraPractica>
-              )}
-              {!hudOculto && enConsulta && (
-                <>
-                  <DialogoManual
-                    alCambiar={abierto => {
-                      setManualAbierto(abierto);
-                      if (abierto && document.pointerLockElement) document.exitPointerLock();
-                    }}
-                  >
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon-sm"
-                      className="pointer-events-auto bg-card/90 backdrop-blur"
-                      aria-label="Manual de uso"
-                      title="Manual de uso"
-                    >
-                      <BookOpen aria-hidden />
-                    </Button>
-                  </DialogoManual>
+                ))}
+              </div>
+            )}
+            {!hudOculto && <BotonSonido motor={motorAudio} />}
+            {!hudOculto && enConsulta && (
+              <PistaPrimeraPractica control="ajustes" ayuda={ayuda}>
+                <BotonAjustes modoTexto={modoTexto} alAbrir={setAjustesAbiertos} />
+              </PistaPrimeraPractica>
+            )}
+            {puedeOcultarHud && (
+              <PistaPrimeraPractica control="ocultar" ayuda={ayuda}>
+                <BotonOcultarHud
+                  oculto={hudOculto}
+                  onAlternar={() => setHudOculto(valor => !valor)}
+                />
+              </PistaPrimeraPractica>
+            )}
+            {!hudOculto && !resumen && !cierre && (
+              <div className="flex items-center gap-4 border-l border-card/80 pl-2">
+                <BotonSalir sesionId={sesion.id} />
+                {enConsulta && (
                   <BotonFinalizar
                     onFinalizar={finalizar}
                     finalizando={finalizando}
-                    // Nunca con una respuesta de la IA en camino (evita cierres a medias).
                     deshabilitado={enCamino}
                   />
-                </>
-              )}
-              {/* «Salir» no termina la práctica: queda abierta hasta el plazo de inactividad, y la
-                confirmación dice la hora. */}
-              {!hudOculto && !resumen && !cierre && <BotonSalir compacto={conversando} />}
-              {puedeOcultarHud && (
-                <PistaPrimeraPractica control="ocultar" ayuda={ayuda}>
-                  <BotonOcultarHud
-                    oculto={hudOculto}
-                    onAlternar={() => setHudOculto(valor => !valor)}
-                  />
-                </PistaPrimeraPractica>
-              )}
-            </div>
-          </TooltipProvider>
+                )}
+              </div>
+            )}
+          </div>
         </div>
 
         {enConsulta && modoTexto && explorando && (
-          <div className="mt-auto flex justify-center pb-6">
+          <div className="mt-auto flex min-h-0 justify-center pb-6">
             <Button
               className="pointer-events-auto"
               size="lg"
@@ -425,7 +431,8 @@ function Escenario({
         <HojaRemision
           sesion={sesion}
           conversando={conversando}
-          onCerrar={() => alternarHerramienta('remision')}
+          bajoBarra={bajoBarra}
+          onCerrar={() => cerrarHerramienta('remision')}
         />
       )}
       {enConsulta && !hudOculto && herramientas.notas && (
@@ -434,20 +441,21 @@ function Escenario({
           cuentaId={cuentaId}
           sesionId={sesion.id}
           conversando={conversando}
-          onCerrar={() => alternarHerramienta('notas')}
+          bajoBarra={bajoBarra}
+          onCerrar={() => cerrarHerramienta('notas')}
         />
       )}
 
       {/* Tras un cierre automático el panel sigue a la vista: ahí está el aviso y la conversación. */}
-      {lista && (cierre || (!necesitaInstrucciones && conversando)) && !resumen && (
+      {!resumen && (
         <ConversationPanel
+          visible={lista && (cierre !== null || (!necesitaInstrucciones && conversando))}
           modoTexto={modoTexto}
           onFinalizar={finalizar}
           finalizando={finalizando}
           onContinuar={verResultados}
         />
       )}
-      {enEscena && <AvisoPantallaCompleta />}
       {/* Las instrucciones muestran su propio aviso de inactividad (un diálogo modal taparía otro). */}
       {lista && necesitaInstrucciones && !resumen && !cierre && (
         <InstruccionesCaso
@@ -552,12 +560,12 @@ function InvitacionExplorar({ nombrePaciente, cerca }: { nombrePaciente: string;
 
   return (
     <div className="mt-auto flex justify-center pb-6">
-      <div className="pointer-events-auto flex max-w-md flex-col items-center gap-4 rounded-2xl border bg-card/95 p-6 text-center shadow-xl backdrop-blur motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-4">
-        <span className="flex size-11 items-center justify-center rounded-xl bg-accent text-accent-foreground">
-          <Compass className="size-5" aria-hidden />
-        </span>
+      <div className="pointer-events-auto flex max-h-full max-w-md flex-col items-center gap-3 overflow-y-auto rounded-2xl border bg-card/95 p-5 text-center shadow-xl backdrop-blur motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-4">
         <div className="flex flex-col gap-1">
-          <h2 className="text-xl font-bold tracking-[-0.01em]">Explora el consultorio</h2>
+          <h2 className="flex items-center justify-center gap-2 text-xl font-bold tracking-[-0.01em]">
+            <Compass className="size-5 shrink-0 text-salvia-oscuro" aria-hidden />
+            Explora el consultorio
+          </h2>
           <p className="text-sm text-muted-foreground">
             {cerca
               ? `Estás frente a ${nombreCorto}. Empieza cuando quieras.`
@@ -610,6 +618,7 @@ function InvitacionExplorar({ nombrePaciente, cerca }: { nombrePaciente: string;
             Ir directo a la conversación
           </button>
         )}
+        <AvisoPantallaCompleta />
       </div>
     </div>
   );
@@ -646,7 +655,10 @@ function AvisoSimulacionMovil({ sesion }: { sesion: SesionActiva }) {
           <p className="text-muted-foreground">
             Necesitas teclado y ratón. Tu práctica de{' '}
             <strong className="font-medium text-foreground">{sesion.escenario.titulo}</strong> sigue
-            abierta: ábrela desde un computador antes de que pasen 10 minutos sin actividad.
+            abierta: ábrela desde un computador.
+          </p>
+          <p role="status" className="text-sm text-muted-foreground">
+            <PlazoSalida sesionId={sesion.id} />
           </p>
         </div>
         <div className="flex flex-col gap-2">

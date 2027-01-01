@@ -19,6 +19,7 @@ import { CodigoCaso } from '@/components/casos/codigo-caso';
 import { IndicadorNivel } from '@/components/casos/insignias-caso';
 import { Desplegable } from '@/components/comun/desplegable';
 import { AvatarPaciente } from '@/components/pacientes/avatar-paciente';
+import { PlazoSalida } from '@/components/simulacion/plazo-salida';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -38,7 +39,7 @@ import {
 } from '@/lib/escenarios/preparacion';
 import { ETIQUETA_CATEGORIA } from '@/lib/escenarios/etiquetas';
 import { formatearFechaHora } from '@/lib/estudiantes/estudiantes';
-import { MINUTOS_CIERRE_INACTIVIDAD, plazoAlSalir } from '@/lib/fechas';
+import { MINUTOS_CIERRE_INACTIVIDAD } from '@/lib/fechas';
 import { AVISO_FINAL_S, enMinutos, GRACIA_CONSULTA_S } from '@/lib/sesiones/tiempo-consulta';
 import { avatarDeEscena } from '@/lib/pacientes/avatar';
 import { TEXTO_AUTORIZACION_PRACTICA } from '@/lib/privacidad';
@@ -132,7 +133,7 @@ export function InstruccionesCaso({
   const idPrivacidad = useId();
   const [controlesAbiertos, setControlesAbiertos] = useState(() => !guiaYaVista());
   const [aceptaPrivacidad, setAceptaPrivacidad] = useState(aceptadaAntes !== null);
-  const [ahoraNo, setAhoraNo] = useState<string | null>(null);
+  const [ahoraNo, setAhoraNo] = useState(false);
 
   const { escenario, npc, estudiante } = sesion;
   const consultorio = !modoTexto && CONSULTORIOS.find(c => c.ruta === escenario.configuracion3d);
@@ -166,8 +167,7 @@ export function InstruccionesCaso({
       comenzarEnStore(resultado.datos.inicio);
     });
 
-  // La práctica sigue abierta: quien sale ahora tiene hasta 10 minutos para volver.
-  const pedirSalida = () => setAhoraNo(plazoAlSalir());
+  const pedirSalida = () => setAhoraNo(true);
 
   return (
     <>
@@ -313,7 +313,7 @@ export function InstruccionesCaso({
                 <AvatarPaciente
                   src={avatarDeEscena(escenario.configuracion3d)}
                   nombre={npc.nombre}
-                  className="size-20 translate-y-2 text-xl"
+                  className="size-full rounded-none text-xl"
                 />
               </span>
               <div className="self-end leading-tight">
@@ -417,7 +417,7 @@ export function InstruccionesCaso({
             {aceptadaAntes && (
               <p className="flex items-center gap-2 rounded-xl border p-4 text-sm text-muted-foreground">
                 <ShieldCheck className="size-4 shrink-0 text-salvia" aria-hidden />
-                Aceptaste el aviso de privacidad el {formatearFechaHora(aceptadaAntes)}.
+                Aceptaste el aviso de privacidad el {formatearFechaHora(aceptadaAntes)}
               </p>
             )}
           </div>
@@ -474,17 +474,19 @@ export function InstruccionesCaso({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={ahoraNo !== null} onOpenChange={abierto => !abierto && setAhoraNo(null)}>
+      <Dialog open={ahoraNo} onOpenChange={setAhoraNo}>
         <DialogContent role="alertdialog" className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>¿Dejarla para después?</DialogTitle>
-            <DialogDescription>
-              Tienes hasta las {ahoraNo} para volver desde Mis prácticas. Después la práctica se
-              cierra y el código deja de servir.
+            <DialogDescription role="status">
+              <PlazoSalida sesionId={sesion.id} />
             </DialogDescription>
           </DialogHeader>
+          <p className="text-sm leading-relaxed">
+            Si no vuelves a tiempo, la práctica se cierra y el código deja de servir.
+          </p>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setAhoraNo(null)} autoFocus>
+            <Button variant="outline" onClick={() => setAhoraNo(false)} autoFocus>
               Seguir leyendo
             </Button>
             <Button onClick={() => router.push('/practicas')}>Ir a Mis prácticas</Button>

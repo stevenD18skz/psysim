@@ -8,7 +8,12 @@ import { InsigniaEstado } from '@/components/sesiones/insignia-estado';
 import { formatearDuracion } from '@/lib/conversacion/resumen';
 import { formatearFechaHora, formatearNota } from '@/lib/estudiantes/estudiantes';
 import { tiempoRelativo } from '@/lib/fechas';
-import { duracionSesion, estadoVisibleSesion } from '@/lib/sesiones/estados';
+import {
+  accionRevisionDocente,
+  duracionSesion,
+  estadoVisibleSesion,
+  estaPorRevisar,
+} from '@/lib/sesiones/estados';
 import { cn } from '@/lib/utils';
 import { type SesionHistorial } from '@/types';
 
@@ -58,19 +63,7 @@ export function ListaSesiones({ sesiones, para, enlace, vacio, ahora }: ListaSes
           const publicada = sesion.retroalimentacion?.publicada ?? false;
           const haceCuanto = ahora ? tiempoRelativo(sesion.fin ?? sesion.inicio, ahora) : null;
           const accion =
-            para === 'docente'
-              ? enCurso
-                ? 'Ver estado'
-                : publicada
-                  ? 'Ver revisión'
-                  : sesion.retroalimentacion
-                    ? 'Continuar revisión'
-                    : sesion.estado === 'interrumpida' && !sesion.comenzada
-                      ? 'Ver detalle'
-                      : 'Revisar'
-              : enCurso
-                ? 'Continuar'
-                : 'Ver';
+            para === 'docente' ? accionRevisionDocente(sesion) : enCurso ? 'Continuar' : 'Ver';
           const etiquetaInterrupcion =
             sesion.estado === 'interrumpida'
               ? !sesion.comenzada
@@ -79,7 +72,7 @@ export function ListaSesiones({ sesiones, para, enlace, vacio, ahora }: ListaSes
                   ? 'Interrumpida'
                   : null
               : null;
-          const requiereRevision = para === 'docente' && !publicada && !enCurso && sesion.comenzada;
+          const requiereRevision = para === 'docente' && estaPorRevisar(sesion);
 
           return (
             <li
@@ -159,7 +152,7 @@ export function ListaSesiones({ sesiones, para, enlace, vacio, ahora }: ListaSes
                   <Link
                     href={enlace(sesion)}
                     className={cn(
-                      'inline-flex w-fit items-center gap-1.5 rounded-md text-sm whitespace-nowrap underline-offset-4 after:absolute after:inset-0 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid',
+                      'inline-flex min-h-6 w-fit items-center gap-1.5 rounded-md text-sm whitespace-nowrap underline-offset-4 after:absolute after:inset-0 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid',
                       requiereRevision
                         ? 'font-semibold text-foreground'
                         : 'font-medium text-muted-foreground group-hover:text-foreground'

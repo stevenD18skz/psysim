@@ -96,29 +96,24 @@ export default async function EstudiantesPage({ searchParams }: PageProps<'/estu
 
   const subbarra =
     estudiantes.length > 0 ? (
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <nav aria-label="Accesos rápidos" className="flex flex-wrap items-center gap-1.5">
-          {[
-            { href: '/configuracion', texto: 'Asignar práctica' },
-            { href: '/sesiones', texto: 'Revisiones' },
-          ].map(enlace => (
-            <Link
-              key={enlace.href}
-              href={enlace.href as '/configuracion' | '/sesiones'}
-              className="group inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-sidebar-accent/55 px-3 py-1 text-sm font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-laton-texto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
-            >
-              {enlace.texto}
-              <ArrowRight
-                className="size-3.5 text-laton-texto transition-transform duration-200 ease-salida group-hover:translate-x-0.5"
-                aria-hidden
-              />
-            </Link>
-          ))}
-        </nav>
-        <span className="text-xs text-sidebar-muted tabular-nums">
-          {conCuenta} con cuenta · {estudiantes.length - conCuenta} sin entrar aún
-        </span>
-      </div>
+      <nav aria-label="Accesos rápidos" className="flex flex-wrap items-center gap-1.5">
+        {[
+          { href: '/configuracion', texto: 'Asignar práctica' },
+          { href: '/sesiones', texto: 'Revisiones' },
+        ].map(enlace => (
+          <Link
+            key={enlace.href}
+            href={enlace.href as '/configuracion' | '/sesiones'}
+            className="group inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-sidebar-accent/55 px-3 py-1 text-sm font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-laton-texto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
+          >
+            {enlace.texto}
+            <ArrowRight
+              className="size-3.5 text-laton-texto transition-transform duration-200 ease-salida group-hover:translate-x-0.5"
+              aria-hidden
+            />
+          </Link>
+        ))}
+      </nav>
     ) : undefined;
 
   return (
@@ -129,6 +124,7 @@ export default async function EstudiantesPage({ searchParams }: PageProps<'/estu
         descripcion="Regístralos con su correo institucional para asignarles prácticas. Entran con su cuenta de Google de la universidad, sin contraseña."
         acciones={estudiantes.length > 0 ? <BotonRegistrarEstudiante /> : undefined}
         subbarra={subbarra}
+        subbarraSoloMovil
       />
 
       <ContenedorHero>
@@ -187,7 +183,7 @@ export default async function EstudiantesPage({ searchParams }: PageProps<'/estu
                   detalle: totales.pendientes === 0 ? 'Al día' : 'Esperan retroalimentación',
                   tono: totales.pendientes > 0 ? 'atencion' : undefined,
                   ayuda:
-                    'Prácticas terminadas (o con al menos 3 intervenciones) pendientes de retroalimentación.',
+                    'Prácticas terminadas, o interrumpidas con al menos 1 intervención, pendientes de retroalimentación.',
                 },
                 {
                   icono: KeyRound,

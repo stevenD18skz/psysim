@@ -2,6 +2,7 @@ import {
   AnimationClip,
   Euler,
   type KeyframeTrack,
+  MathUtils,
   Quaternion,
   QuaternionKeyframeTrack,
   Vector3,
@@ -39,27 +40,25 @@ export const HUESOS_TREN_INFERIOR: ReadonlySet<string> = new Set([
  * no anima (p. ej. el izquierdo al saludar).
  */
 const BRAZOS_EN_REGAZO: Readonly<Record<string, Euler>> = {
-  upperArm_L: new Euler(-0.25, 0, 0.05),
-  foreArm_L: new Euler(-0.4, 0, -0.18),
-  hand_L: new Euler(-0.3, 0, 0),
-  upperArm_R: new Euler(-0.25, 0, -0.05),
-  foreArm_R: new Euler(-0.4, 0, 0.18),
-  hand_R: new Euler(-0.3, 0, 0),
+  // No son un espejo exacto: nadie apoya las dos manos igual.
+  upperArm_L: new Euler(-0.2, 0, 0.02),
+  foreArm_L: new Euler(-1.05, 0, -0.5),
+  hand_L: new Euler(-0.28, 0, 0),
+  upperArm_R: new Euler(-0.23, 0, -0.05),
+  foreArm_R: new Euler(-1.08, 0, 0.42),
+  hand_R: new Euler(-0.32, 0, 0),
 };
 
 /** Clips cuyos brazos solo cuelgan: sentado, sus manos quedan en el regazo. */
 const CLIPS_CON_MANOS_EN_REGAZO: ReadonlySet<AccionNpc> = new Set(['idle', 'yes']);
 
 /**
- * Flexión de rodillas y tobillos (rad). Los muslos de los personajes son cortos para la
- * profundidad de un sillón: si doblaran las rodillas a 90°, las pantorrillas atravesarían el
- * cojín. Ahí quedan casi estiradas hacia delante, como en el clip `sit`, con los pies asomando
- * por el borde. En una silla, cuyo asiento es poco profundo, cuelgan dobladas.
+ * Cuánto se adelantan las pantorrillas respecto a la vertical (rad): en un sillón se sienta
+ * relajado, con los pies algo adelante; en una silla, con las rodillas dobladas.
  */
-const FLEXION: Readonly<Record<Piernas, { rodillas: number; tobillos: number }>> = {
-  estiradas: { rodillas: 0.22, tobillos: 0.65 },
-  dobladas: { rodillas: 1.45, tobillos: 0.15 },
-};
+const ADELANTO_PIERNAS: Readonly<Record<Piernas, number>> = { estiradas: 0.34, dobladas: 0.06 };
+/** Separación de los muslos al sentarse (rad). */
+const ABERTURA_MUSLOS = 0.1;
 
 function huesoDePista(pista: KeyframeTrack): string {
   return pista.name.slice(0, pista.name.lastIndexOf('.'));
@@ -73,8 +72,8 @@ function pistaFija(hueso: string, rotacion: Euler, duracion: number): Quaternion
 /**
  * Clip del tren inferior sentado en una silla cuyo asiento está a `alturaAsiento` metros del
  * suelo (en coordenadas del personaje). Parte del clip `sit` del GLB (sentado en el suelo):
- * conserva sus muslos y su leve balanceo, sube la cadera hasta el asiento y estira o dobla las
- * piernas.
+ * conserva su leve balanceo y sube la cadera hasta el asiento. Las piernas se calculan con las
+ * medidas de cada personaje para que los pies queden planos en el suelo.
  */
 export function clipSentado(
   rig: RigNpc,
@@ -101,12 +100,25 @@ export function clipSentado(
       }
       return pista;
     })
-    .filter(p => !/^shin_[LR]\.|^foot_[LR]\./.test(p.name));
+    .filter(p => p.name.startsWith('hips.'));
 
-  const { rodillas, tobillos } = FLEXION[piernas];
+  const altura = (nombre: string) => rig.hueso(nombre)?.getWorldPosition(new Vector3()).y ?? 0;
+  const cadera = pistas.find(p => p.name === 'hips.position');
+  const alturaCadera = (cadera?.values[1] ?? subida) * escala;
+  const adelanto = ADELANTO_PIERNAS[piernas];
   for (const lado of ['L', 'R'] as const) {
-    pistas.push(pistaFija(`shin_${lado}`, new Euler(rodillas, 0, 0), sit.duration));
-    pistas.push(pistaFija(`foot_${lado}`, new Euler(tobillos, 0, 0), sit.duration));
+    const muslo = altura(`thigh_${lado}`);
+    const rodilla = altura(`shin_${lado}`);
+    const tobillo = altura(`foot_${lado}`);
+    const alturaMuslo = alturaCadera - (altura('hips') - muslo);
+    const alturaRodilla = tobillo + (rodilla - tobillo) * Math.cos(adelanto);
+    // Cuánto sube (+) o baja (-) el muslo para que la rodilla quede a la altura de la pantorrilla.
+    const seno = MathUtils.clamp((alturaRodilla - alturaMuslo) / (muslo - rodilla), -0.6, 0.6);
+    const pliegue = Math.PI / 2 + Math.asin(seno);
+    const abertura = (lado === 'L' ? 1 : -1) * ABERTURA_MUSLOS;
+    pistas.push(pistaFija(`thigh_${lado}`, new Euler(-pliegue, 0, abertura, 'ZXY'), sit.duration));
+    pistas.push(pistaFija(`shin_${lado}`, new Euler(pliegue - adelanto, 0, 0), sit.duration));
+    pistas.push(pistaFija(`foot_${lado}`, new Euler(adelanto, 0, 0), sit.duration));
   }
 
   return new AnimationClip('sentado', sit.duration, pistas);
@@ -122,6 +134,8 @@ export function adaptarClipSentado(clip: AnimationClip, id: AccionNpc): Animatio
   const pistas = clip.tracks.filter(pista => {
     const hueso = huesoDePista(pista);
     if (HUESOS_TREN_INFERIOR.has(hueso)) return false;
+    // Al pensar, la derecha va al mentón; la otra mano descansa en el regazo.
+    if (id === 'think' && hueso.endsWith('_L')) return !(hueso in BRAZOS_EN_REGAZO);
     return !(manosEnRegazo && hueso in BRAZOS_EN_REGAZO);
   });
 

@@ -3,7 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { consultarPlazoSalida } from '@/app/(protected)/simulacion/plazo-salida';
 import { comenzarSesion } from '@/lib/escenarios/actions';
+import { formatearHora } from '@/lib/fechas';
 import { leerPrivacidadAceptada, recordarPrivacidadAceptada } from '@/lib/privacidad';
 import { AppStoreProvider, useAppStoreApi } from '@/store/app-store-provider';
 
@@ -17,10 +19,12 @@ vi.mock('next/navigation', () => ({
   unstable_rethrow: vi.fn(),
 }));
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
+vi.mock('@/app/(protected)/simulacion/plazo-salida', () => ({ consultarPlazoSalida: vi.fn() }));
 vi.mock('@/lib/escenarios/actions', () => ({ comenzarSesion: vi.fn() }));
 
 const SESION = { ...SESION_ACTIVA, comenzada: false };
 const INICIO = '2026-10-20T15:00:00.000Z';
+const VENCE = new Date('2026-10-20T15:18:00.000Z');
 const CUENTA = 'estudiante-de-prueba';
 
 function montar(segundosParaCierre: number | null = null, sesion = SESION) {
@@ -42,6 +46,7 @@ describe('InstruccionesCaso (HU-23)', () => {
   beforeEach(() => {
     localStorage.clear();
     vi.mocked(comenzarSesion).mockResolvedValue({ ok: true, datos: { inicio: INICIO } });
+    vi.mocked(consultarPlazoSalida).mockResolvedValue({ vence: VENCE, motivo: 'consulta' });
   });
 
   describe('T01/T02: contenido del caso y del estudiante', () => {
@@ -209,18 +214,33 @@ describe('InstruccionesCaso (HU-23)', () => {
       expect(store.current.getState().sesion.activa?.comenzada).toBe(false);
     });
 
-    it('«Ahora no» confirma el plazo para volver y lleva a Mis prácticas', async () => {
+    it('«Ahora no» dice el plazo del servidor y lleva a Mis prácticas', async () => {
       montar();
       await userEvent.click(screen.getByRole('button', { name: 'Ahora no' }));
 
       const confirmacion = screen.getByRole('alertdialog', { name: '¿Dejarla para después?' });
-      expect(confirmacion).toHaveTextContent(/Tienes hasta las .+ para volver/);
+      // A quien retoma con la consulta casi gastada no se le prometen 10 minutos.
+      expect(await within(confirmacion).findByText(/Vuelve desde Mis prácticas/)).toHaveTextContent(
+        `antes de las ${formatearHora(VENCE).replace(/\s/g, ' ')} A esa hora termina el margen de cierre de la consulta.`
+      );
+      expect(consultarPlazoSalida).toHaveBeenCalledWith({ sesionId: SESION.id });
 
       await userEvent.click(
         within(confirmacion).getByRole('button', { name: 'Ir a Mis prácticas' })
       );
       expect(push).toHaveBeenCalledWith('/practicas');
       expect(comenzarSesion).not.toHaveBeenCalled();
+    });
+
+    it('«Ahora no» no promete una hora si no se pudo comprobar', async () => {
+      vi.mocked(consultarPlazoSalida).mockRejectedValue(new Error('sin red'));
+      montar();
+      await userEvent.click(screen.getByRole('button', { name: 'Ahora no' }));
+      const confirmacion = screen.getByRole('alertdialog', { name: '¿Dejarla para después?' });
+      expect(
+        await within(confirmacion).findByText(/No pudimos comprobar cuánto tiempo queda/)
+      ).toBeInTheDocument();
+      expect(confirmacion).not.toHaveTextContent(/antes de las/);
     });
 
     it('«Seguir leyendo» cierra la confirmación sin salir', async () => {

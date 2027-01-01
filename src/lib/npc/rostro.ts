@@ -2,8 +2,6 @@ import {
   type Bone,
   BufferAttribute,
   BufferGeometry,
-  CapsuleGeometry,
-  CircleGeometry,
   Color,
   DoubleSide,
   Group,
@@ -11,69 +9,30 @@ import {
   MathUtils,
   Matrix4,
   Mesh,
-  MeshBasicMaterial,
   MeshStandardMaterial,
-  Raycaster,
   SkinnedMesh,
-  SphereGeometry,
   Vector3,
 } from 'three';
 
 import { type Silaba } from '@/lib/audio/voz';
 
-import { type Expresion } from './comportamiento';
+import { type Expresion, EXPRESION_NEUTRA } from './comportamiento';
 import { listaMateriales, type RigNpc } from './rig';
 
 /*
- * Rostro animado del paciente. Los personajes de Claude Design traen ojos (dos óvalos negros con
- * su hueso, que ya parpadean) y una boca fija sin hueso, y no traen cejas. Para que la cara
- * exprese emociones —lo primero que lee un terapeuta— se construye encima, sin modificar el GLB:
+ * Rostro animado del paciente. El GLB trae una cara fija (ojos, cejas y boca en reposo). Para que
+ * exprese emociones —lo primero que lee un terapeuta— se oculta y se dibuja encima otra con las
+ * mismas piezas facetadas, cuya forma se recalcula en cada fotograma:
  *
- * - cejas: suben, bajan, se inclinan y se juntan;
- * - párpados: casquetes del color de la piel que bajan sobre los ojos y se inclinan;
- * - boca: una cinta que se curva (sonrisa / comisuras abajo), se abre y se redondea con las
- *   vocales de la voz inventada; reemplaza a la boca del modelo, que se esconde;
- * - brillo de los ojos (más húmedos con la tristeza) y rubor de las mejillas.
+ * - cejas: cuñas que suben, bajan, se inclinan y se juntan;
+ * - ojos: óvalos de tinta que recorta el párpado, con su pliegue, brillo y, si llora, lágrimas;
+ * - boca: una banda de labio de grosor parejo que se curva, se abre y se redondea con las vocales
+ *   de la voz inventada;
+ * - rubor de las mejillas.
  *
- * Todo cuelga del hueso de la cabeza (o del de cada ojo), así sigue cualquier clip. Las piezas se
- * colocan en el espacio de la pose de reposo del modelo y se convierten al espacio del hueso con
- * su matriz inversa de enlace: quedan exactamente donde estaría un vértice de la malla.
+ * Todo se apoya en los triángulos de la piel, en el espacio de la pose de reposo, y cuelga del
+ * hueso de la cabeza: así sigue cualquier clip y encaja en la cara de cada personaje.
  */
-
-/** Medidas de un ojo en la pose de reposo (espacio de la geometría). */
-interface Ojo {
-  hueso: Bone;
-  centro: Vector3;
-  radio: Vector3;
-  /** 1 para el ojo izquierdo del personaje (+X), -1 para el derecho. */
-  lado: 1 | -1;
-}
-
-interface Ceja {
-  pivote: Group;
-  malla: Mesh;
-  base: Vector3;
-  /** Giro en Y para seguir la curva de la frente. */
-  giro: number;
-  /** Profundidad (z) que la deja a la vista a cada una de las `ALTURAS_CEJA`. */
-  profundidades: number[];
-}
-
-/** Desplazamientos verticales (m) en los que se mide qué tapa cada ceja. */
-const ALTURAS_CEJA = [-0.018, -0.012, -0.006, 0, 0.006, 0.012, 0.018];
-
-/** Interpola linealmente una tabla muestreada en `ALTURAS_CEJA`. */
-function profundidadCeja(profundidades: readonly number[], dy: number): number {
-  const paso = ALTURAS_CEJA[1]! - ALTURAS_CEJA[0]!;
-  const f = MathUtils.clamp((dy - ALTURAS_CEJA[0]!) / paso, 0, ALTURAS_CEJA.length - 1.0001);
-  const i = Math.floor(f);
-  return MathUtils.lerp(profundidades[i]!, profundidades[i + 1]!, f - i);
-}
-
-interface Parpado {
-  malla: Mesh;
-  lado: 1 | -1;
-}
 
 /** Forma de la boca para cada vocal: apertura (0–1), ancho y redondez (labios en "o"). */
 const VOCALES: readonly { formante: number; apertura: number; ancho: number; redondez: number }[] =
@@ -113,10 +72,101 @@ export function formaHabla(silabas: readonly Silaba[], t: number): FormaHabla {
   };
 }
 
-/** Segmentos de la cinta de la boca (más = curva más suave). */
-const SEGMENTOS_BOCA = 14;
-/** Separación de las piezas respecto de la superficie de la cara (m). */
-const SEPARACION = 0.003;
+/** Separación de las piezas respecto de la piel, en medidas de diseño. */
+const RELIEVE = {
+  ojo: 0.0012,
+  pliegue: 0.0024,
+  brillo: 0.0019,
+  ceja: 0.0028,
+  labio: 0.0014,
+  boca: 0.003,
+};
+/**
+ * Medidas de diseño de la cara (las del modelo de Blender, `scripts/blender/personajes.py`): X
+ * desde el centro e Y desde la altura de los ojos. Cada personaje las escala con la distancia
+ * entre sus ojos.
+ */
+const OJO = { x: 0.032, ancho: 0.0078, alto: 0.0086 };
+const LADOS_OJO = 14;
+/** Contorno de la ceja, del extremo interno al externo: una cuña, no una barra redondeada. */
+const CEJA: readonly (readonly [number, number])[] = [
+  [0.0175, 0.045],
+  [0.018, 0.0386],
+  [0.034, 0.039],
+  [0.048, 0.0344],
+  [0.0485, 0.038],
+  [0.0345, 0.0455],
+];
+const CENTRO_CEJA = 0.04;
+/** Columnas de la boca (-1 a 1): comisuras romas, sin terminar en punta. */
+const COLUMNAS_BOCA = [-1, -0.68, -0.34, 0, 0.34, 0.68, 1];
+const PERFIL_ABERTURA = [0.5, 0.86, 1, 1, 1, 0.86, 0.5];
+const LABIO_SUPERIOR = [0.0016, 0.0026, 0.003, 0.0031, 0.003, 0.0026, 0.0016];
+const LABIO_INFERIOR = [0.0018, 0.0034, 0.0041, 0.0043, 0.0041, 0.0034, 0.0018];
+const MEDIO_ANCHO_BOCA = 0.015;
+const ALTURA_BOCA = -0.0686;
+/** Una lágrima baja por la mejilla y, tras una pausa, cae otra (s). */
+const LAGRIMA = { caida: 4.5, ciclo: 9 };
+
+/** Triángulo de la piel visto de frente, para apoyar las piezas justo encima. */
+interface Faceta {
+  a: Vector3;
+  b: Vector3;
+  c: Vector3;
+  area: number;
+}
+
+/**
+ * Pieza de la cara cuya forma cambia en cada fotograma: vértices y colores en memoria fija (no
+ * crea objetos), con sombreado plano como el resto del modelo.
+ */
+class Pieza {
+  readonly malla: Mesh;
+  private readonly posiciones: BufferAttribute;
+  private readonly colores: BufferAttribute;
+  private n = 0;
+
+  constructor(maximo: number, material: Material) {
+    const geometria = new BufferGeometry();
+    this.posiciones = new BufferAttribute(new Float32Array(maximo * 9), 3);
+    this.colores = new BufferAttribute(new Float32Array(maximo * 9), 3);
+    geometria.setAttribute('position', this.posiciones);
+    geometria.setAttribute('color', this.colores);
+    this.malla = new Mesh(geometria, material);
+    this.malla.frustumCulled = false;
+  }
+
+  empezar() {
+    this.n = 0;
+  }
+
+  private vertice(p: Vector3, color: Color) {
+    this.posiciones.setXYZ(this.n, p.x, p.y, p.z);
+    this.colores.setXYZ(this.n, color.r, color.g, color.b);
+    this.n++;
+  }
+
+  triangulo(a: Vector3, b: Vector3, c: Vector3, color: Color) {
+    this.vertice(a, color);
+    this.vertice(b, color);
+    this.vertice(c, color);
+  }
+
+  cuadro(a: Vector3, b: Vector3, c: Vector3, d: Vector3, color: Color) {
+    this.triangulo(a, b, c, color);
+    this.triangulo(a, c, d, color);
+  }
+
+  terminar() {
+    // Lo que sobra se pliega en el primer vértice: no se dibuja ni agranda la caja de la pieza.
+    const { array } = this.posiciones;
+    for (let i = this.n; i < this.posiciones.count; i++) {
+      this.posiciones.setXYZ(i, array[0]!, array[1]!, array[2]!);
+    }
+    this.posiciones.needsUpdate = true;
+    this.colores.needsUpdate = true;
+  }
+}
 
 /**
  * Rostro expresivo montado sobre un `RigNpc`. `aplicar` se llama en cada fotograma, después del
@@ -124,343 +174,340 @@ const SEPARACION = 0.003;
  */
 export class RostroNpc {
   private readonly grupo = new Group();
-  private readonly geometriaCuerpo: BufferGeometry;
-  private readonly geometriaOriginal: BufferGeometry;
-  private readonly malla: SkinnedMesh;
-  private readonly ojos: Ojo[] = [];
-  private readonly cejas: Ceja[] = [];
-  private readonly parpados: Parpado[] = [];
-  private readonly brillos: { principal: Mesh; humedo: Mesh }[] = [];
-  private readonly gruposOjos: { grupo: Group; hueso: Bone }[] = [];
   private readonly cabeza: Bone;
-  private readonly boca: Mesh;
-  private readonly geometriaBoca: BufferGeometry;
-  private readonly centroBoca = new Vector3();
-  private readonly anchoBoca: number;
-  private readonly profundidadBoca: (x: number, y: number) => number;
+  private readonly mallaTinta: SkinnedMesh;
+  /** Ojos, cejas y boca fijos del GLB: se ocultan mientras está montada la cara animada. */
+  private readonly originales: Mesh[];
+  private readonly facetas: Faceta[] = [];
+  private readonly cejas: Pieza[] = [];
+  private readonly ojos: { pieza: Pieza; hueso: Bone; reposo: Vector3 }[] = [];
+  private readonly boca: Pieza;
   private readonly rubor: { material: MeshStandardMaterial; base: Color } | null;
-  private readonly piel = new Color();
+  /** Tamaño de la cara respecto a las medidas de diseño, y altura de los ojos (pose de reposo). */
+  private readonly escala: number;
+  private readonly alturaOjos: number;
+  private readonly profundidadOjos: number;
+
+  private readonly colores: Record<
+    'piel' | 'pliegue' | 'tinta' | 'labio' | 'ceja' | 'blanco' | 'lagrima',
+    Color
+  >;
   private readonly desechables: { dispose(): void }[] = [];
   private readonly color = new Color();
+  /** Puntos de trabajo, para no crear objetos en cada fotograma. */
+  private readonly puntos = Array.from({ length: 64 }, () => new Vector3());
 
   constructor(rig: RigNpc) {
-    // GLTFLoader crea una malla por material (todas comparten los atributos de vértices).
+    // GLTFLoader crea una malla por material.
     const mallaDe = (sufijo: string) =>
       rig.mallas.find(m => listaMateriales(m).some(mat => mat.name.endsWith(`_${sufijo}`)));
-    const mallaTinta = mallaDe('ink');
-    if (!(mallaTinta instanceof SkinnedMesh))
-      throw new Error('El personaje no tiene ojos de tinta.');
-    const mallaPiel = mallaDe('skin');
-    const mallaPelo = mallaDe('hair');
-    const material = (malla?: Mesh) => (malla ? listaMateriales(malla)[0] : undefined);
-    const tinta = material(mallaTinta);
-    const piel = material(mallaPiel);
-    const pelo = material(mallaPelo);
-    if (piel && 'color' in piel) this.piel.copy(piel.color as Color);
-
-    const malla = mallaTinta;
-    this.malla = malla;
-    this.geometriaOriginal = malla.geometry;
-    // Copia propia: se esconde la boca original sin tocar el GLB en caché (el laboratorio la usa).
-    this.geometriaCuerpo = malla.geometry.clone();
-
+    const colorDe = (sufijo: string, alterno: string) => {
+      const malla = mallaDe(sufijo);
+      const material = malla && listaMateriales(malla)[0];
+      return material instanceof MeshStandardMaterial ? material.color.clone() : new Color(alterno);
+    };
+    const tinta = mallaDe('ink');
+    const piel = mallaDe('skin');
     const cabeza = rig.hueso('head');
-    if (!cabeza) throw new Error('El personaje no tiene hueso "head".');
-    const huesoOjo = { 1: rig.hueso('eye_L'), [-1]: rig.hueso('eye_R') } as const;
+    const ojoL = rig.hueso('eye_L');
+    const ojoR = rig.hueso('eye_R');
+    if (!(tinta instanceof SkinnedMesh) || !piel || !cabeza || !ojoL || !ojoR) {
+      throw new Error('El personaje no tiene la cara esperada (piel, ojos de tinta y cabeza).');
+    }
+    this.mallaTinta = tinta;
+    this.cabeza = cabeza;
+    this.originales = [tinta, mallaDe('lip'), mallaDe('brow')].filter(m => m !== undefined);
 
-    // ---- Medidas a partir de la geometría (pose de reposo) ----
-    const verticesTinta = this.verticesUsados();
-    const posicion = this.geometriaCuerpo.attributes.position as BufferAttribute;
-    const indiceHueso = this.geometriaCuerpo.attributes.skinIndex as BufferAttribute;
-    const pesoHueso = this.geometriaCuerpo.attributes.skinWeight as BufferAttribute;
-    const huesoDe = (v: number) => {
-      let mejor = 0;
-      for (let k = 1; k < 4; k++)
-        if (pesoHueso.getComponent(v, k) > pesoHueso.getComponent(v, mejor)) mejor = k;
-      return malla.skeleton.bones[indiceHueso.getComponent(v, mejor)];
+    const colorPiel = colorDe('skin', '#d79c78');
+    this.colores = {
+      piel: colorPiel,
+      pliegue: colorPiel.clone().multiplyScalar(0.86),
+      tinta: colorDe('ink', '#2a1d1a'),
+      labio: colorDe('lip', '#bb735b'),
+      ceja: colorDe('brow', '#4a2c22'),
+      blanco: new Color('#f3e9df'),
+      lagrima: new Color('#d6e8f0'),
     };
 
-    const punto = new Vector3();
-    for (const lado of [1, -1] as const) {
-      const hueso = huesoOjo[lado];
-      if (!hueso) continue;
-      const min = new Vector3(Infinity, Infinity, Infinity);
-      const max = new Vector3(-Infinity, -Infinity, -Infinity);
-      for (const v of verticesTinta) {
-        if (huesoDe(v) !== hueso) continue;
-        punto.fromBufferAttribute(posicion, v);
-        min.min(punto);
-        max.max(punto);
-      }
-      if (!Number.isFinite(min.x)) continue;
-      const centro = this.posicionDeReposo(hueso);
-      // Las pestañas (en algunos personajes) sobresalen hacia fuera: el radio se mide hacia dentro.
-      const radioX = lado === 1 ? centro.x - min.x : max.x - centro.x;
-      centro.y = (min.y + max.y) / 2;
-      this.ojos.push({
-        hueso,
-        centro,
-        radio: new Vector3(radioX, (max.y - min.y) / 2, max.z - centro.z),
-        lado,
-      });
-    }
-    if (this.ojos.length !== 2) throw new Error('No se encontraron los dos ojos del personaje.');
+    const centroL = this.posicionDeReposo(ojoL);
+    const centroR = this.posicionDeReposo(ojoR);
+    this.escala = (centroL.x - centroR.x) / (2 * OJO.x);
+    this.alturaOjos = (centroL.y + centroR.y) / 2;
+    this.profundidadOjos = (centroL.z + centroR.z) / 2;
+    this.medirCara(piel);
 
-    // Boca original: los vértices de tinta que cuelgan de la cabeza. Se esconden dentro de ella.
-    const minBoca = new Vector3(Infinity, Infinity, Infinity);
-    const maxBoca = new Vector3(-Infinity, -Infinity, -Infinity);
-    const verticesBoca = verticesTinta.filter(v => huesoDe(v) === cabeza);
-    for (const v of verticesBoca) {
-      punto.fromBufferAttribute(posicion, v);
-      minBoca.min(punto);
-      maxBoca.max(punto);
-    }
-    const ojoDerecho = this.ojos.find(o => o.lado === -1)!;
-    if (verticesBoca.length > 0) {
-      this.centroBoca.addVectors(minBoca, maxBoca).multiplyScalar(0.5);
-      this.anchoBoca = maxBoca.x - minBoca.x;
-      for (const v of verticesBoca)
-        posicion.setXYZ(v, this.centroBoca.x, this.centroBoca.y, minBoca.z - 0.03);
-      posicion.needsUpdate = true;
-    } else {
-      const ojo = ojoDerecho;
-      this.centroBoca.set(0, ojo.centro.y - ojo.radio.y * 3.2, ojo.centro.z);
-      this.anchoBoca = ojo.radio.x * 2;
-    }
-
-    // Superficie de la cara (piel) y todo lo que hay delante de la frente (flequillo, gafas,
-    // gorro), para apoyar las piezas.
-    const superficie = this.crearSondaSuperficie([mallaPiel]);
-    const mallaRubor = mallaDe('blush');
-    const frente = this.crearSondaSuperficie(
-      rig.mallas.filter(m => m !== mallaTinta && m !== mallaRubor)
-    );
-    this.profundidadBoca = this.muestrearCara(superficie, this.centroBoca, this.anchoBoca);
-
-    // ---- Piezas ----
-    const enlace = new Matrix4().copy(this.inversaDe(cabeza)).multiply(malla.bindMatrix);
-    this.grupo.name = 'rostro';
-    this.grupo.matrixAutoUpdate = false;
-    this.grupo.matrix.copy(enlace);
-    this.cabeza = cabeza;
-
-    const colorTinta = tinta && 'color' in tinta ? (tinta.color as Color) : new Color('#1d1f20');
-    const colorCeja =
-      pelo && 'color' in pelo ? (pelo.color as Color).clone().lerp(colorTinta, 0.5) : colorTinta;
-    const materialCeja = this.desechable(
-      new MeshStandardMaterial({ color: colorCeja, roughness: 0.9 })
-    );
-    const materialTinta = this.desechable(
-      new MeshBasicMaterial({
-        color: colorTinta,
+    const material = this.desechable(
+      new MeshStandardMaterial({
+        vertexColors: true,
+        flatShading: true,
+        roughness: 0.95,
         side: DoubleSide,
-        polygonOffset: true,
-        polygonOffsetFactor: -2,
-        polygonOffsetUnits: -2,
       })
     );
-    const materialParpado = this.desechable(
-      piel instanceof MeshStandardMaterial
-        ? piel.clone()
-        : new MeshStandardMaterial({ color: this.piel, roughness: 0.8 })
-    );
-    const materialBrillo = this.desechable(
-      new MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false })
-    );
-
-    // Cejas: una barra redondeada sobre cada ojo, apoyada en la frente.
-    const largoCeja = ojoDerecho.radio.x * 2.1;
-    const geometriaCeja = this.desechable(new CapsuleGeometry(0.0055, largoCeja, 4, 10));
-    geometriaCeja.rotateZ(Math.PI / 2);
-    geometriaCeja.scale(1, 1, 0.55);
-    // Nunca más adelante que esto (la visera de una gorra no debe arrastrar las cejas).
-    const limiteFrente = ojoDerecho.centro.z + ojoDerecho.radio.z + 0.03;
-    for (const ojo of this.ojos) {
-      const x = ojo.centro.x - ojo.lado * ojo.radio.x * 0.08;
-      const y = ojo.centro.y + ojo.radio.y + 0.013;
-      const zDentro = superficie(x - ojo.lado * largoCeja * 0.45, y) ?? ojo.centro.z;
-      const zFuera = superficie(x + ojo.lado * largoCeja * 0.45, y) ?? ojo.centro.z;
-      // A cada altura, la ceja queda delante de lo que la taparía (flequillo, montura, gorro).
-      const profundidades = ALTURAS_CEJA.map(dy => {
-        let z = (zDentro + zFuera) / 2;
-        for (const fx of [-0.45, 0, 0.45]) {
-          for (const fy of [-0.006, 0, 0.006]) {
-            z = Math.max(z, frente(x + ojo.lado * largoCeja * fx, y + dy + fy) ?? z);
-          }
-        }
-        return Math.min(z, limiteFrente) + 0.005;
-      });
-      const pivote = new Group();
-      const base = new Vector3(x, y, profundidades[ALTURAS_CEJA.indexOf(0)]!);
-      pivote.position.copy(base);
-      const giro = Math.atan2(zDentro - zFuera, largoCeja * 0.9) * ojo.lado;
-      const ceja = new Mesh(geometriaCeja, materialCeja);
-      ceja.castShadow = false;
-      pivote.add(ceja);
-      this.grupo.add(pivote);
-      this.cejas.push({ pivote, malla: ceja, base, giro, profundidades });
+    const pieza = (triangulos: number) => {
+      const nueva = new Pieza(triangulos, material);
+      this.desechable(nueva.malla.geometry);
+      return nueva;
+    };
+    for (const hueso of [ojoL, ojoR]) {
+      this.cejas.push(pieza(20));
+      this.ojos.push({ pieza: pieza(60), hueso, reposo: hueso.position.clone() });
     }
+    this.boca = pieza(100);
 
-    // Párpados: media cáscara de elipsoide, un poco más grande que el ojo.
-    const geometriaParpado = this.desechable(
-      new SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2)
+    this.grupo.name = 'rostro';
+    this.grupo.matrixAutoUpdate = false;
+    this.grupo.matrix.copy(this.inversaDe(cabeza)).multiply(tinta.bindMatrix);
+    this.grupo.add(
+      ...this.cejas.map(p => p.malla),
+      ...this.ojos.map(o => o.pieza.malla),
+      this.boca.malla
     );
-    for (const ojo of this.ojos) {
-      const parpado = new Mesh(geometriaParpado, materialParpado);
-      parpado.position.copy(ojo.centro);
-      parpado.scale.set(ojo.radio.x * 1.18, ojo.radio.y * 1.1, ojo.radio.z * 1.45);
-      parpado.rotation.order = 'ZXY';
-      parpado.visible = false;
-      parpado.receiveShadow = true;
-      this.grupo.add(parpado);
-      this.parpados.push({ malla: parpado, lado: ojo.lado });
-    }
 
-    // Brillo de los ojos: cuelga del hueso de cada ojo (se mueve y parpadea con él).
-    const geometriaBrillo = this.desechable(new CircleGeometry(1, 12));
-    for (const ojo of this.ojos) {
-      const enlaceOjo = new Matrix4().copy(this.inversaDe(ojo.hueso)).multiply(malla.bindMatrix);
-      const grupoOjo = new Group();
-      grupoOjo.matrixAutoUpdate = false;
-      grupoOjo.matrix.copy(enlaceOjo);
-      this.gruposOjos.push({ grupo: grupoOjo, hueso: ojo.hueso });
-      const sobreOjo = (dx: number, dy: number) =>
-        new Vector3(
-          ojo.centro.x + dx * ojo.radio.x,
-          ojo.centro.y + dy * ojo.radio.y,
-          ojo.centro.z + ojo.radio.z * Math.sqrt(Math.max(0, 1 - dx * dx - dy * dy)) + 0.0008
-        );
-      const principal = new Mesh(geometriaBrillo, materialBrillo);
-      // La luz llega del mismo lado en ambos ojos.
-      principal.position.copy(sobreOjo(0.3, 0.38));
-      principal.scale.setScalar(ojo.radio.x * 0.24);
-      const humedo = new Mesh(geometriaBrillo, materialBrillo.clone());
-      this.desechable(humedo.material as Material);
-      humedo.position.copy(sobreOjo(-0.22, -0.42));
-      humedo.scale.setScalar(ojo.radio.x * 0.13);
-      grupoOjo.add(principal, humedo);
-      this.brillos.push({ principal, humedo });
-    }
-
-    // Boca: cinta de 2 × (segmentos + 1) vértices que se recalcula en cada fotograma.
-    this.geometriaBoca = this.desechable(new BufferGeometry());
-    const columnas = SEGMENTOS_BOCA + 1;
-    this.geometriaBoca.setAttribute(
-      'position',
-      new BufferAttribute(new Float32Array(columnas * 2 * 3), 3)
-    );
-    const indices: number[] = [];
-    for (let i = 0; i < SEGMENTOS_BOCA; i++) {
-      const a = i * 2;
-      indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
-    }
-    this.geometriaBoca.setIndex(indices);
-    this.boca = new Mesh(this.geometriaBoca, materialTinta);
-    this.boca.frustumCulled = false;
-    this.grupo.add(this.boca);
-
-    const rubor = material(mallaDe('blush'));
+    const rubor = mallaDe('blush');
+    const materialRubor = rubor && listaMateriales(rubor)[0];
     this.rubor =
-      rubor instanceof MeshStandardMaterial ? { material: rubor, base: rubor.color.clone() } : null;
+      materialRubor instanceof MeshStandardMaterial
+        ? { material: materialRubor, base: materialRubor.color.clone() }
+        : null;
+    this.aplicar(EXPRESION_NEUTRA, 0, BOCA_CERRADA);
   }
 
   // ---------- Fotograma ----------
   /**
    * Aplica la expresión al rostro. `cierre` es cuánto cubren los párpados el ojo (0–1, incluye el
-   * parpadeo) y `habla`, la forma de la boca de la sílaba en curso.
+   * parpadeo); `habla`, la forma de la boca de la sílaba en curso; y `tiempo` (s) mueve la lágrima.
    */
-  aplicar(e: Expresion, cierre: number, habla: FormaHabla) {
-    // Cejas: altura, inclinación (extremo interno arriba = preocupación), entrecejo y asimetría.
-    for (const [i, ceja] of this.cejas.entries()) {
-      const ojo = this.ojos[i]!;
-      const asimetria = ojo.lado === 1 ? e.cejaAsimetria : -e.cejaAsimetria * 0.3;
-      const alto =
-        (e.cejaAltura + asimetria) * 0.011 +
-        Math.max(0, e.cejaInclinacion) * 0.003 -
-        Math.max(0, -e.cejaInclinacion) * 0.002;
-      // El extremo más bajo (el interno con el ceño) decide qué tan adelante debe ir.
-      const bajada = Math.abs(e.cejaInclinacion) * 0.008;
-      ceja.pivote.position.set(
-        ceja.base.x - ojo.lado * e.cejaJuntar * 0.006,
-        ceja.base.y + alto,
-        Math.max(
-          profundidadCeja(ceja.profundidades, alto),
-          profundidadCeja(ceja.profundidades, alto - bajada)
-        )
-      );
-      // Inclinación positiva: el extremo interno (hacia el centro de la cara) sube.
-      ceja.pivote.rotation.set(0, ceja.giro, -ojo.lado * e.cejaInclinacion * 0.42, 'YXZ');
+  aplicar(e: Expresion, cierre: number, habla: FormaHabla, tiempo = 0) {
+    for (const i of [0, 1] as const) {
+      const lado = i === 0 ? 1 : -1;
+      this.dibujarCeja(this.cejas[i]!, lado, e);
+      this.dibujarOjo(this.ojos[i]!, lado, e, MathUtils.clamp(cierre, 0, 1), tiempo);
     }
-
-    // Párpados: la línea del párpado baja con el cierre y se inclina con la emoción.
-    for (const parpado of this.parpados) {
-      const c = MathUtils.clamp(cierre, 0, 1);
-      parpado.malla.visible = c > 0.02;
-      if (!parpado.malla.visible) continue;
-      parpado.malla.rotation.x = Math.asin(2 * c - 1);
-      // Inclinación positiva: el extremo externo baja (tristeza); negativa: el interno (enojo).
-      parpado.malla.rotation.z = -parpado.lado * e.parpadoInclinacion * 0.32 * Math.min(1, c * 3);
-    }
-
-    for (const { principal, humedo } of this.brillos) {
-      principal.scale.setScalar(this.ojos[0]!.radio.x * (0.22 + 0.08 * e.ojosHumedos));
-      const material = humedo.material as MeshBasicMaterial;
-      material.opacity = MathUtils.clamp(e.ojosHumedos, 0, 1) * 0.9;
-      humedo.visible = material.opacity > 0.02;
-    }
-
-    this.actualizarBoca(e, habla);
+    this.dibujarBoca(e, habla);
 
     if (this.rubor) {
       const r = e.rubor;
       this.color.copy(this.rubor.base);
-      if (r < 0) this.color.lerp(this.piel, Math.min(1, -r));
-      else this.color.lerp(ROJO_RUBOR, r * 0.55);
+      if (r < 0) this.color.lerp(this.colores.piel, Math.min(1, -r));
+      else this.color.lerp(ROJO_RUBOR, r * 0.4);
       this.rubor.material.color.copy(this.color);
     }
   }
 
-  private actualizarBoca(e: Expresion, habla: FormaHabla) {
-    const posiciones = this.geometriaBoca.attributes.position as BufferAttribute;
-    const apertura = MathUtils.clamp(e.bocaApertura + habla.apertura * (1 - e.bocaApertura), 0, 1);
-    const redondez = habla.redondez;
-    const ancho = this.anchoBoca * e.bocaAncho * habla.ancho * (1 + 0.12 * Math.max(0, e.sonrisa));
-    const grosor = 0.0075 * (e.bocaAncho < 1 ? 0.6 + 0.4 * e.bocaAncho : 1);
-    const { x: cx, y: cy } = this.centroBoca;
-    const desplazamiento = e.bocaLado * ancho * 0.18;
-    // Al abrirse, las comisuras se acercan (sobre todo con las vocales redondas).
-    const curva = e.sonrisa * (1 - apertura * 0.5);
+  /** Coloca `p` sobre la piel: (x, y) en medidas de diseño y `relieve` por delante de ella. */
+  private apoyar(p: Vector3, x: number, y: number, relieve: number): Vector3 {
+    const px = x * this.escala;
+    const py = this.alturaOjos + y * this.escala;
+    return p.set(px, py, this.profundidad(px, py) + relieve * this.escala);
+  }
 
-    for (let i = 0; i <= SEGMENTOS_BOCA; i++) {
-      const t = (i / SEGMENTOS_BOCA) * 2 - 1;
-      const x = cx + desplazamiento + t * (ancho / 2);
-      // Línea media: sonrisa = comisuras arriba; boca torcida = una comisura más alta.
-      const media = cy + curva * 0.016 * (t * t - 0.3) + e.bocaLado * 0.004 * t;
-      const forma = redondez > 0 ? Math.sqrt(Math.max(0, 1 - t * t)) : (1 - t * t) ** 0.7;
-      const arriba = apertura * 0.006 * forma;
-      const abajo = apertura * (0.017 + 0.006 * redondez) * forma;
-      const borde = grosor * (0.55 + 0.45 * Math.sqrt(Math.max(0, 1 - t * t)));
-      const ySup = media + arriba + borde / 2;
-      const yInf = media - abajo - borde / 2;
-      posiciones.setXYZ(i * 2, x, ySup, this.profundidadBoca(x, ySup) + SEPARACION);
-      posiciones.setXYZ(i * 2 + 1, x, yInf, this.profundidadBoca(x, yInf) + SEPARACION);
+  private dibujarCeja(ceja: Pieza, lado: 1 | -1, e: Expresion) {
+    const asimetria = lado === 1 ? 0.007 * e.cejaAsimetria : -0.0015 * e.cejaAsimetria;
+    const subida = 0.0075 * e.cejaAltura + asimetria;
+    const altura = this.alturaOjos + (CENTRO_CEJA + subida) * this.escala;
+    ceja.malla.position.y = altura;
+    ceja.empezar();
+    const n = CEJA.length;
+    CEJA.forEach(([x0, y0], k) => {
+      const t = (x0 - 0.0175) / 0.031;
+      const x = lado * (x0 - 0.0045 * e.cejaJuntar * (1 - 0.5 * t));
+      // Inclinación positiva: el extremo interno (hacia el centro de la cara) sube.
+      const y = y0 + subida + 0.0058 * e.cejaInclinacion * (1 - 2 * t);
+      const relieve = e.cejaAltura >= 0 ? RELIEVE.ceja : RELIEVE.ceja + 0.0022;
+      this.apoyar(this.puntos[k]!, x, y, relieve).y -= altura;
+      this.apoyar(this.puntos[n + k]!, x, y, -0.002).y -= altura;
+    });
+    this.ficha(ceja, 0, n, this.colores.ceja, lado);
+    ceja.terminar();
+  }
+
+  /** Polígono convexo con canto: el frente está en `puntos[inicio…]` y el fondo, a continuación. */
+  private ficha(pieza: Pieza, inicio: number, n: number, color: Color, lado: 1 | -1 = 1) {
+    const p = this.puntos;
+    for (let k = 1; k < n - 1; k++) {
+      pieza.triangulo(p[inicio]!, p[inicio + k]!, p[inicio + k + 1]!, color);
     }
-    posiciones.needsUpdate = true;
+    for (let k = 0; k < n; k++) {
+      const s = (k + lado + n) % n;
+      pieza.cuadro(p[inicio + k]!, p[inicio + s]!, p[inicio + n + s]!, p[inicio + n + k]!, color);
+    }
+  }
+
+  private dibujarOjo(
+    { pieza, hueso, reposo }: (typeof this.ojos)[number],
+    lado: 1 | -1,
+    e: Expresion,
+    cierre: number,
+    tiempo: number
+  ) {
+    const p = this.puntos;
+    const grande = 1 + Math.max(0, e.apertura - 1) * 0.55;
+    const ancho = OJO.ancho * grande;
+    const alto = OJO.alto * grande;
+    // La mirada desplaza el hueso del ojo; aquí mueve el ojo sobre la cara.
+    const mx = (hueso.position.x - reposo.x) / this.escala;
+    const my = (hueso.position.y - reposo.y) / this.escala;
+    // Línea del párpado: baja con el cierre y se inclina con la emoción (positivo: cae por fuera).
+    const abierto = 1 - cierre;
+    const techo = -alto + (2 * alto + 0.0016) * abierto;
+    const pendiente = (0.16 + 0.42 * e.parpadoInclinacion) * Math.min(1, cierre * 3);
+    const tapa = (x: number) => techo - pendiente * x;
+    // Con la sonrisa, la mejilla sube y redondea el ojo por debajo.
+    const mejilla = MathUtils.clamp((e.sonrisa - 0.3) * 0.6, 0, 0.7);
+    const suelo = (x: number) =>
+      mejilla > 0 ? -alto + 0.0095 * mejilla - 0.28 * Math.abs(x) : -alto;
+
+    pieza.empezar();
+    for (let k = 0; k < LADOS_OJO; k++) {
+      const a = (k / LADOS_OJO) * Math.PI * 2;
+      const x = ancho * Math.sin(a);
+      let y = alto * Math.cos(a);
+      y = Math.max(y, suelo(x));
+      // Cerrado queda una línea fina: las pestañas.
+      y = Math.min(y, Math.max(tapa(x), suelo(x) + (k % (LADOS_OJO / 2) === 0 ? 0 : 0.0011)));
+      const ex = lado * (OJO.x + x) + mx;
+      this.apoyar(p[k]!, ex, y + my, RELIEVE.ojo);
+      this.apoyar(p[LADOS_OJO + k]!, ex, y + my, -0.002);
+    }
+    this.ficha(pieza, 0, LADOS_OJO, this.colores.tinta, lado);
+
+    if (cierre > 0.06) {
+      const i = LADOS_OJO * 2;
+      const borde = (x: number) => Math.max(tapa(x), suelo(x));
+      [-0.0088, 0, 0.009].forEach((x0, k) => {
+        const x = x0 * grande;
+        const ex = lado * (OJO.x + x) + mx;
+        this.apoyar(p[i + k]!, ex, borde(x) + my, RELIEVE.pliegue);
+        this.apoyar(p[i + 3 + k]!, ex, borde(x) + 0.0026 + my, RELIEVE.pliegue);
+      });
+      pieza.cuadro(p[i]!, p[i + 1]!, p[i + 4]!, p[i + 3]!, this.colores.pliegue);
+      pieza.cuadro(p[i + 1]!, p[i + 2]!, p[i + 5]!, p[i + 4]!, this.colores.pliegue);
+    }
+
+    // Brillo: crece con los ojos húmedos. La luz llega del mismo lado en ambos ojos.
+    const humedo = MathUtils.clamp(e.ojosHumedos, 0, 1);
+    const radio = (0.0009 + 0.0009 * humedo) * grande;
+    const by = Math.min(0.003, tapa(lado * 0.0022) - radio - 0.0008);
+    if (abierto > 0.35) {
+      const i = LADOS_OJO * 2 + 6;
+      const x = lado * OJO.x + 0.0022 + mx;
+      this.apoyar(p[i]!, x, by + radio + my, RELIEVE.brillo);
+      this.apoyar(p[i + 1]!, x + radio, by + my, RELIEVE.brillo);
+      this.apoyar(p[i + 2]!, x, by - radio + my, RELIEVE.brillo);
+      this.apoyar(p[i + 3]!, x - radio, by + my, RELIEVE.brillo);
+      pieza.cuadro(p[i]!, p[i + 1]!, p[i + 2]!, p[i + 3]!, this.colores.blanco);
+    }
+    if (e.lagrimas > 0.05) this.dibujarLagrima(pieza, lado, e.lagrimas, tiempo);
+    pieza.terminar();
+  }
+
+  private dibujarLagrima(pieza: Pieza, lado: 1 | -1, cantidad: number, tiempo: number) {
+    // Cada ojo lleva su ritmo: las dos lágrimas no caen a la vez.
+    const t = ((tiempo + (lado === 1 ? 0 : LAGRIMA.ciclo * 0.45)) % LAGRIMA.ciclo) / LAGRIMA.caida;
+    if (t >= 1) return;
+    const tamano = cantidad * Math.min(1, t * 5, (1 - t) * 5);
+    const y = -0.0105 - 0.034 * t * t;
+    const x = OJO.x + 0.0025 + 0.003 * t;
+    const i = LADOS_OJO * 2 + 10;
+    const gota = [
+      [0, 0.006],
+      [0.0022, -0.001],
+      [0, -0.0045],
+      [-0.0022, -0.001],
+    ] as const;
+    gota.forEach(([dx, dy], k) =>
+      this.apoyar(this.puntos[i + k]!, lado * (x + dx * tamano), y + dy * tamano, 0.0016)
+    );
+    const p = this.puntos;
+    pieza.cuadro(p[i]!, p[i + 1]!, p[i + 2]!, p[i + 3]!, this.colores.lagrima);
   }
 
   /**
-   * Cuelga el rostro de los huesos y esconde la boca original. Devuelve la limpieza, que lo quita
-   * y libera los recursos de la GPU (si se vuelve a montar, Three.js los sube de nuevo).
+   * Boca: una banda de labio de grosor parejo alrededor de la abertura. Las comisuras son romas y
+   * la curva es suave también con las emociones fuertes.
+   */
+  private dibujarBoca(e: Expresion, habla: FormaHabla) {
+    const p = this.puntos;
+    const apertura = MathUtils.clamp(e.bocaApertura + habla.apertura * (1 - e.bocaApertura), 0, 1);
+    const anchura = e.bocaAncho * habla.ancho * (1 + 0.14 * Math.max(0, e.sonrisa));
+    const ancho = MEDIO_ANCHO_BOCA * anchura;
+    const corrida = 0.0045 * e.bocaLado;
+    const media = (u: number, k: number) =>
+      ALTURA_BOCA + 0.0086 * e.sonrisa * k * (u * u - 0.35) + 0.0022 * e.bocaLado * u;
+    // Abierta, un borde queda casi recto y el otro lleva la curva.
+    const recto = 1 - 0.45 * Math.min(1, apertura * 2);
+    const arriba = e.sonrisa > 0 ? recto : 1;
+    const abajo = e.sonrisa > 0 ? 1 : recto;
+    const fino = anchura < 0.85 ? 0.8 : 1;
+    const n = COLUMNAS_BOCA.length;
+
+    COLUMNAS_BOCA.forEach((u, k) => {
+      const q = PERFIL_ABERTURA[k]!;
+      const sube = 0.0006 + 0.0045 * apertura * q;
+      const baja = 0.0006 + (0.0125 + 0.002 * habla.redondez) * apertura * q;
+      const xFuera = u * ancho + corrida;
+      const xDentro = xFuera - u * ancho * 0.2;
+      const ySup = media(u, arriba) + sube + LABIO_SUPERIOR[k]! * fino;
+      const yInf = media(u, abajo) - baja - LABIO_INFERIOR[k]! * fino;
+      const ySupDentro = media(u * 0.8, arriba) + sube;
+      const yInfDentro = media(u * 0.8, abajo) - baja;
+      this.apoyar(p[k]!, xFuera, ySup, -0.0015);
+      this.apoyar(p[n + k]!, xFuera, ySup, RELIEVE.labio);
+      this.apoyar(p[2 * n + k]!, xDentro, ySupDentro, RELIEVE.boca);
+      this.apoyar(p[3 * n + k]!, xDentro, yInfDentro, RELIEVE.boca);
+      this.apoyar(p[4 * n + k]!, xFuera, yInf, RELIEVE.labio);
+      this.apoyar(p[5 * n + k]!, xFuera, yInf, -0.0015);
+      this.apoyar(p[6 * n + k]!, xDentro * 0.96, ySupDentro, RELIEVE.boca + 0.0002);
+    });
+
+    const { labio, tinta, blanco } = this.colores;
+    const pieza = this.boca;
+    pieza.empezar();
+    for (let k = 0; k < n - 1; k++) {
+      for (const fila of [0, 1, 2, 3, 4]) {
+        pieza.cuadro(
+          p[fila * n + k]!,
+          p[(fila + 1) * n + k]!,
+          p[(fila + 1) * n + k + 1]!,
+          p[fila * n + k + 1]!,
+          fila === 2 ? tinta : labio
+        );
+      }
+    }
+    // Comisuras: cierran la banda del labio en los dos extremos.
+    for (const k of [0, n - 1]) {
+      pieza.cuadro(p[n + k]!, p[2 * n + k]!, p[3 * n + k]!, p[4 * n + k]!, labio);
+    }
+
+    // Dientes: asoman al estirar los labios (ansiedad, «e», «i») o al sonreír con la boca abierta.
+    const estirada = MathUtils.clamp((e.bocaAncho * habla.ancho - 1) * 4, 0, 0.75);
+    const sonriente = MathUtils.clamp(e.sonrisa - 0.4, 0, 0.5);
+    const dientes = Math.max(estirada, sonriente) * (1 - habla.redondez);
+    if (dientes > 0.05 && apertura > 0.07) {
+      for (let k = 1; k < n - 2; k++) {
+        const a = p[6 * n + k]!;
+        const b = p[6 * n + k + 1]!;
+        const c = p[7 * n + 1]!.lerpVectors(b, p[3 * n + k + 1]!, dientes);
+        const d = p[7 * n]!.lerpVectors(a, p[3 * n + k]!, dientes);
+        c.z = b.z;
+        d.z = a.z;
+        pieza.cuadro(a, d, c, b, blanco);
+      }
+    }
+    pieza.terminar();
+  }
+
+  /**
+   * Cuelga el rostro del hueso de la cabeza y oculta los rasgos fijos del GLB. Devuelve la
+   * limpieza, que lo quita y libera la GPU (si se vuelve a montar, Three.js lo sube de nuevo).
    */
   montar = () => {
     this.cabeza.add(this.grupo);
-    for (const { grupo, hueso } of this.gruposOjos) hueso.add(grupo);
-    this.malla.geometry = this.geometriaCuerpo;
+    for (const malla of this.originales) malla.visible = false;
     return () => {
       this.grupo.removeFromParent();
-      for (const { grupo } of this.gruposOjos) grupo.removeFromParent();
-      this.malla.geometry = this.geometriaOriginal;
-      this.geometriaCuerpo.dispose();
+      for (const malla of this.originales) malla.visible = true;
       for (const d of this.desechables) d.dispose();
     };
   };
@@ -471,75 +518,54 @@ export class RostroNpc {
     return objeto;
   }
 
-  /** Vértices que usan los triángulos de la malla de tinta (ojos y boca). */
-  private verticesUsados(): number[] {
-    const geometria = this.geometriaCuerpo;
-    const indices = geometria.index;
-    if (!indices) return Array.from({ length: geometria.attributes.position!.count }, (_, i) => i);
-    const vertices = new Set<number>();
-    for (let i = 0; i < indices.count; i++) vertices.add(indices.getX(i));
-    return [...vertices];
-  }
-
   /** Matriz inversa de enlace de un hueso. */
   private inversaDe(hueso: Bone): Matrix4 {
-    const { skeleton } = this.malla;
-    return skeleton.boneInverses[skeleton.bones.indexOf(hueso)]!;
+    const { skeleton } = this.mallaTinta;
+    return new Matrix4().copy(skeleton.boneInverses[skeleton.bones.indexOf(hueso)]!);
   }
 
   /** Posición de un hueso en la pose de reposo, en el espacio de la geometría. */
   private posicionDeReposo(hueso: Bone): Vector3 {
     return new Vector3()
-      .setFromMatrixPosition(new Matrix4().copy(this.inversaDe(hueso)).invert())
-      .applyMatrix4(new Matrix4().copy(this.malla.bindMatrix).invert());
+      .setFromMatrixPosition(this.inversaDe(hueso).invert())
+      .applyMatrix4(new Matrix4().copy(this.mallaTinta.bindMatrix).invert());
   }
 
   /**
-   * Sonda de la superficie frontal: dado (x, y) en la pose de reposo, devuelve la z más adelantada
-   * de las mallas indicadas (o `null` si el rayo no las toca). Usa copias sin esqueleto.
+   * Guarda los triángulos de la piel que miran al frente en la zona de los rasgos (unas decenas):
+   * con ellos la profundidad de la cara es exacta y se calcula en cada fotograma sin lanzar rayos.
    */
-  private crearSondaSuperficie(mallas: (Mesh | undefined)[]) {
-    const sondas = mallas
-      .filter((m): m is Mesh => m !== undefined)
-      .map(m => new Mesh(m.geometry, listaMateriales(m)[0]));
-    for (const sonda of sondas) sonda.updateMatrixWorld(true);
-    const rayo = new Raycaster();
-    const origen = new Vector3();
-    const atras = new Vector3(0, 0, -1);
-    return (x: number, y: number): number | null => {
-      rayo.set(origen.set(x, y, 2), atras);
-      const impacto = rayo.intersectObjects(sondas, false)[0];
-      return impacto ? impacto.point.z : null;
-    };
+  private medirCara(piel: Mesh) {
+    const { index } = piel.geometry;
+    const { position } = piel.geometry.attributes;
+    if (!position) return;
+    const total = index ? index.count : position.count;
+    const ancho = 0.06 * this.escala;
+    const techo = this.alturaOjos + 0.075 * this.escala;
+    const suelo = this.alturaOjos - 0.1 * this.escala;
+    const vertice = (i: number) =>
+      new Vector3().fromBufferAttribute(position as BufferAttribute, index ? index.getX(i) : i);
+    for (let i = 0; i < total; i += 3) {
+      const [a, b, c] = [vertice(i), vertice(i + 1), vertice(i + 2)];
+      const area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
+      if (area <= 1e-9 || Math.max(a.z, b.z, c.z) < 0) continue;
+      if (Math.min(a.x, b.x, c.x) > ancho || Math.max(a.x, b.x, c.x) < -ancho) continue;
+      if (Math.min(a.y, b.y, c.y) > techo || Math.max(a.y, b.y, c.y) < suelo) continue;
+      this.facetas.push({ a, b, c, area });
+    }
   }
 
-  /** Muestrea la cara alrededor de la boca y devuelve una interpolación bilineal de su relieve. */
-  private muestrearCara(
-    sonda: (x: number, y: number) => number | null,
-    centro: Vector3,
-    ancho: number
-  ) {
-    const columnas = 7;
-    const filas = 7;
-    const mitad = Math.max(0.03, ancho * 0.8);
-    const xs = Array.from(
-      { length: columnas },
-      (_, i) => centro.x - mitad + (2 * mitad * i) / (columnas - 1)
-    );
-    const ys = Array.from({ length: filas }, (_, j) => centro.y - 0.035 + (0.05 * j) / (filas - 1));
-    const z = ys.map(y => xs.map(x => sonda(x, y) ?? centro.z - 0.02));
-    const ubicar = (valores: number[], v: number) => {
-      const paso = valores[1]! - valores[0]!;
-      const f = MathUtils.clamp((v - valores[0]!) / paso, 0, valores.length - 1.0001);
-      return [Math.floor(f), f - Math.floor(f)] as const;
-    };
-    return (x: number, y: number) => {
-      const [i, fx] = ubicar(xs, x);
-      const [j, fy] = ubicar(ys, y);
-      const a = MathUtils.lerp(z[j]![i]!, z[j]![i + 1]!, fx);
-      const b = MathUtils.lerp(z[j + 1]![i]!, z[j + 1]![i + 1]!, fx);
-      return MathUtils.lerp(a, b, fy);
-    };
+  /** La z más adelantada de la piel en (x, y); fuera de la cara, la de los ojos. */
+  private profundidad(x: number, y: number): number {
+    let z = -Infinity;
+    for (const { a, b, c, area } of this.facetas) {
+      const u = ((b.x - x) * (c.y - y) - (c.x - x) * (b.y - y)) / area;
+      if (u < -1e-4) continue;
+      const v = ((c.x - x) * (a.y - y) - (a.x - x) * (c.y - y)) / area;
+      if (v < -1e-4 || u + v > 1.0001) continue;
+      z = Math.max(z, u * a.z + v * b.z + (1 - u - v) * c.z);
+    }
+    return z === -Infinity ? this.profundidadOjos : z;
   }
 }
 

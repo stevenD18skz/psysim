@@ -120,25 +120,32 @@ export function ordenarRevisiones(
   }
 }
 
-/** Una práctica con menos de esto (s) se marca como «muy corta»: conviene mirarla primero. */
+/** Una práctica con menos de esto (s) se marca como breve: conviene mirarla primero. */
 export const DURACION_CORTA_S = 3 * 60;
+
+/** Menos intervenciones vigentes que esto (si hubo conversación) se señalan aparte de la duración. */
+export const INTERVENCIONES_POCAS = 3;
 
 export interface SenalesRevision {
   /** Días que lleva esperando la revisión (solo si está por revisar). */
   esperaDias: number | null;
-  /** Llegó a comenzar pero duró muy poco o casi no hubo conversación. */
-  corta: boolean;
+  /** Duró menos de 3 minutos (solo en prácticas terminadas que tuvieron conversación). */
+  duracionCorta: boolean;
+  /** Tuvo conversación, pero menos de 3 intervenciones vigentes del estudiante. */
+  pocasIntervenciones: boolean;
 }
 
 /** Señales para priorizar sin abrir la práctica. */
 export function senalesRevision(sesion: SesionDocente, ahora = new Date()): SenalesRevision {
   const duracion = duracionSesion(sesion);
+  const { intervenciones } = sesion;
+  const terminadaConConversacion =
+    sesion.comenzada && sesion.estado !== 'en_curso' && !esInterrupcionSinConversacion(sesion);
   return {
     esperaDias: estaPorRevisar(sesion) ? diasDesde(finOInicio(sesion), ahora) : null,
-    corta:
-      sesion.comenzada &&
-      sesion.estado !== 'en_curso' &&
-      ((duracion !== null && duracion < DURACION_CORTA_S) || sesion.intervenciones < 3),
+    duracionCorta: terminadaConConversacion && duracion !== null && duracion < DURACION_CORTA_S,
+    pocasIntervenciones:
+      terminadaConConversacion && intervenciones > 0 && intervenciones < INTERVENCIONES_POCAS,
   };
 }
 

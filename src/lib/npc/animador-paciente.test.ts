@@ -11,7 +11,7 @@ import { buscarModeloNpc, IDS_MODELO_NPC, urlModeloNpc } from './catalogo';
 import { adaptarClipSentado, HUESOS_TREN_INFERIOR } from './postura';
 import { RigNpc } from './rig';
 
-const SENTADO: OpcionesAnimador = { postura: 'sentado', alturaAsiento: 0.56 };
+const SENTADO: OpcionesAnimador = { postura: 'sentado', alturaAsiento: 0.48 };
 /** Cámara del estudiante sentado frente al paciente, a 1,7 m. */
 const FRENTE = new Vector3(0, 1.25, 1.7);
 
@@ -50,6 +50,9 @@ describe('postura sentada', () => {
     expect(huesos.some(h => HUESOS_TREN_INFERIOR.has(h))).toBe(false);
     // Al pensar, la mano derecha va al mentón: conserva sus brazos.
     expect(huesos).toContain('foreArm_R');
+    // La izquierda descansa quieta en el regazo.
+    const izquierda = think.tracks.find(p => p.name === 'foreArm_L.quaternion')!;
+    expect([...izquierda.values.slice(0, 4)]).toEqual([...izquierda.values.slice(-4)]);
 
     const idle = adaptarClipSentado(rig.clips.get('idle')!, 'idle');
     expect(idle.tracks.map(p => p.name)).toEqual(
@@ -62,23 +65,29 @@ describe('postura sentada', () => {
     async id => {
       const animador = montar(new AnimadorPaciente(await glb(id), SENTADO));
       avanzar(animador, 0.5);
-      // La cadera queda sobre el cojín (~0,56 m), no en el suelo como en el clip `sit`.
-      expect(alturaDe(animador, 'hips')).toBeGreaterThan(0.6);
-      expect(alturaDe(animador, 'hips')).toBeLessThan(0.75);
+      // La cadera queda sobre el cojín (~0,48 m), no en el suelo como en el clip `sit`.
+      expect(alturaDe(animador, 'hips')).toBeGreaterThan(0.52);
+      expect(alturaDe(animador, 'hips')).toBeLessThan(0.68);
       expect(animador.alturaOjos).toBeGreaterThan(1);
       expect(animador.alturaOjos).toBeLessThan(1.45);
     }
   );
 
-  it('en una silla las piernas cuelgan dobladas', async () => {
-    const opciones = { ...SENTADO, alturaAsiento: 0.49 };
+  it('en una silla las rodillas quedan en ángulo recto y los pies, en el suelo', async () => {
+    const opciones = { ...SENTADO, alturaAsiento: 0.46 };
     const estiradas = montar(new AnimadorPaciente(await glb('leo'), opciones));
     const dobladas = montar(
       new AnimadorPaciente(await glb('leo'), { ...opciones, piernas: 'dobladas' })
     );
     avanzar(estiradas, 0.2);
     avanzar(dobladas, 0.2);
-    expect(alturaDe(dobladas, 'foot_L')).toBeLessThan(alturaDe(estiradas, 'foot_L') - 0.1);
+    const adelanto = (a: AnimadorPaciente) => {
+      a.modelo.updateMatrixWorld(true);
+      const z = (n: string) => hueso(a, n).getWorldPosition(new Vector3()).z;
+      return z('foot_L') - z('shin_L');
+    };
+    expect(adelanto(dobladas)).toBeLessThan(adelanto(estiradas) - 0.05);
+    for (const a of [estiradas, dobladas]) expect(alturaDe(a, 'foot_L')).toBeLessThan(0.14);
   });
 
   it('de pie no usa el clip de postura: la cadera queda a la altura de pie', async () => {
@@ -86,8 +95,8 @@ describe('postura sentada', () => {
       new AnimadorPaciente(await glb('tomas'), { postura: 'de-pie', alturaAsiento: 0 })
     );
     avanzar(animador, 0.5);
-    expect(alturaDe(animador, 'hips')).toBeGreaterThan(0.45);
-    expect(alturaDe(animador, 'hips')).toBeLessThan(0.6);
+    expect(alturaDe(animador, 'hips')).toBeGreaterThan(0.8);
+    expect(alturaDe(animador, 'hips')).toBeLessThan(1.05);
   });
 });
 

@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 
 import { FormularioCodigo } from '@/components/practicas/formulario-codigo';
+import { Button } from '@/components/ui/button';
 import { normalizarCodigoAcceso } from '@/lib/asignaciones/codigo';
 import { requerirEstudiante } from '@/lib/auth/dal';
 
@@ -29,7 +30,36 @@ const ANTES_DE_ENTRAR = [
 export default async function UnirsePage({ params }: PageProps<'/unirse/[codigo]'>) {
   const perfil = await requerirEstudiante();
   const { codigo } = await params;
-  const normalizado = normalizarCodigoAcceso(codigo) ?? '';
+  const normalizado = normalizarCodigoAcceso(codigo);
+
+  if (!normalizado) {
+    return (
+      <div className="flex flex-1 items-start justify-center px-4 py-10 sm:items-center sm:py-16">
+        <section
+          aria-labelledby="unirse-titulo"
+          className="flex w-full max-w-xl flex-col gap-6 rounded-2xl border bg-card p-6 shadow-[0_1px_2px_rgb(58_36_24/0.06),0_12px_32px_-12px_rgb(58_36_24/0.18)] sm:p-9"
+        >
+          <div className="flex flex-col gap-2">
+            <h1
+              id="unirse-titulo"
+              className="text-[1.9rem] leading-[1.08] font-bold tracking-[-0.025em] sm:text-4xl"
+            >
+              El enlace está incompleto
+            </h1>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              Faltan letras o el código no tiene el formato esperado (10 letras con guiones, como{' '}
+              <code className="font-mono text-foreground">abc-defg-hij</code>). Pídele a tu docente
+              el enlace completo o escribe el código desde Mis prácticas.
+            </p>
+          </div>
+
+          <Button asChild variant="accion" size="lg" className="w-full sm:w-fit">
+            <Link href="/practicas">Ir a Mis prácticas</Link>
+          </Button>
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-1 items-start justify-center px-4 py-10 sm:items-center sm:py-16">

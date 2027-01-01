@@ -7,6 +7,7 @@ import {
   BufferAttribute,
   BufferGeometry,
   Color,
+  DataTexture,
   Fog,
   type Object3D,
   PointsMaterial,
@@ -37,6 +38,20 @@ function posicionesAleatorias({ ancho, largo, alto }: Sala): Float32Array {
   return posiciones;
 }
 
+/** Disco de borde suave: sin textura, los puntos de WebGL son cuadrados. */
+function texturaDisco(): DataTexture {
+  const lado = 32;
+  const datos = new Uint8Array(lado * lado * 4).fill(255);
+  for (let i = 0; i < lado * lado; i++) {
+    const x = ((i % lado) + 0.5) / lado - 0.5;
+    const y = (Math.floor(i / lado) + 0.5) / lado - 0.5;
+    datos[i * 4 + 3] = 255 * Math.min(1, Math.max(0, (0.5 - Math.hypot(x, y)) * 5));
+  }
+  const textura = new DataTexture(datos, lado, lado);
+  textura.needsUpdate = true;
+  return textura;
+}
+
 interface CapaParticulas {
   /** El objeto `<points>` montado (solo se usa para mostrarlo u ocultarlo). */
   puntos: Object3D | null;
@@ -58,6 +73,7 @@ function crearCapa(
     opacity: 0,
     depthWrite: false,
     sizeAttenuation: true,
+    map: texturaDisco(),
     ...opciones,
   });
   return { puntos: null, material, geometria, fases };
@@ -84,6 +100,7 @@ export function AmbienteDinamico({ sala }: { sala: Sala }) {
     () => () =>
       [polvo, ceniza].forEach(capa => {
         capa.geometria.dispose();
+        capa.material.map?.dispose();
         capa.material.dispose();
       }),
     [polvo, ceniza]

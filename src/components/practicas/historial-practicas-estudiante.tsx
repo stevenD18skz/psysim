@@ -190,7 +190,7 @@ function FilaPractica({ sesion }: { sesion: PracticaEstudianteVista }) {
             <ArrowRight className="size-4" aria-hidden />
           </Link>
           <Link
-            href={`/resultados?sesion=${sesion.id}`}
+            href={`/resultados?sesion=${sesion.id}#reflexion`}
             className="inline-flex min-h-8 items-center justify-center rounded-md px-2 text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
           >
             {sesion.tieneReflexion ? 'Ver mi reflexión' : 'Escribir reflexión'}
@@ -284,12 +284,65 @@ function Grupo({
   );
 }
 
+function GrupoPlegable({
+  titulo,
+  sesiones,
+}: {
+  titulo: string;
+  sesiones: PracticaEstudianteVista[];
+}) {
+  const [pagina, setPagina] = useState(1);
+
+  if (sesiones.length === 0) return null;
+  const resultado = paginar(sesiones, pagina, FILAS_POR_GRUPO);
+
+  return (
+    <details className="group/sin-conv overflow-hidden rounded-2xl border bg-card">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-left outline-hidden transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:px-5 [&::-webkit-details-marker]:hidden">
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+          <span className="text-base font-bold tracking-[-0.015em] text-foreground">
+            {titulo}{' '}
+            <span className="text-sm font-semibold text-muted-foreground tabular-nums">
+              {sesiones.length}
+            </span>
+          </span>
+          <span className="text-xs text-muted-foreground">Cerradas antes de conversar</span>
+        </span>
+        <ChevronDown
+          className="size-4 shrink-0 text-muted-foreground transition-transform duration-300 ease-salida group-open/sin-conv:rotate-180"
+          aria-hidden
+        />
+      </summary>
+      <div className="flex flex-col gap-3 border-t">
+        <ol className="flex flex-col divide-y">
+          {resultado.visibles.map(sesion => (
+            <FilaPractica key={sesion.id} sesion={sesion} />
+          ))}
+        </ol>
+        {resultado.totalPaginas > 1 && (
+          <div className="px-4 pb-3 sm:px-5">
+            <PaginacionLocal
+              pagina={resultado}
+              onCambiar={setPagina}
+              sustantivo={['práctica', 'prácticas']}
+              soloSiHayVarias
+            />
+          </div>
+        )}
+      </div>
+    </details>
+  );
+}
+
 export function HistorialPracticasEstudiante({
   practicas,
   promedio,
+  destacadaId = null,
 }: {
   practicas: PracticaEstudianteVista[];
   promedio: number | null;
+  /** Práctica que ya aparece arriba en «Última retroalimentación» para no duplicarla en «Todas». */
+  destacadaId?: string | null;
 }) {
   const [filtro, setFiltro] = useState<FiltroHistorial>('todas');
   const [busqueda, setBusqueda] = useState('');
@@ -341,6 +394,15 @@ export function HistorialPracticasEstudiante({
   const totalEsperando = terminadas.length - totalConRetro - totalSinConversacion;
 
   if (terminadas.length === 0) return null;
+  // Si la única práctica terminada ya ocupa el bloque destacado de arriba, no hace falta repetirla.
+  if (terminadas.length === 1 && destacadaId && terminadas[0]?.id === destacadaId) return null;
+
+  const conRetroEnTodas =
+    !termino && destacadaId ? conRetro.filter(p => p.id !== destacadaId) : conRetro;
+  const tituloConRetroEnTodas =
+    !termino && destacadaId && conRetroEnTodas.length < conRetro.length
+      ? 'Otras con retroalimentación'
+      : INFO_GRUPO.con_retro.titulo;
 
   const mostrarControles = terminadas.length >= 2;
   const mostrarBuscador = terminadas.length >= 3;
@@ -464,15 +526,24 @@ export function HistorialPracticasEstudiante({
           <Grupo key={`esperando:${termino}`} {...INFO_GRUPO.esperando} sesiones={esperando} />
           <Grupo
             key={`con_retro:${termino}`}
-            {...INFO_GRUPO.con_retro}
-            sesiones={conRetro}
+            titulo={tituloConRetroEnTodas}
+            ayuda={INFO_GRUPO.con_retro.ayuda}
+            sesiones={conRetroEnTodas}
             extra={extraPromedio}
           />
-          <Grupo
-            key={`sin_conversacion:${termino}`}
-            {...INFO_GRUPO.sin_conversacion}
-            sesiones={sinConversacion}
-          />
+          {termino ? (
+            <Grupo
+              key={`sin_conversacion:${termino}`}
+              {...INFO_GRUPO.sin_conversacion}
+              sesiones={sinConversacion}
+            />
+          ) : (
+            <GrupoPlegable
+              key="sin_conversacion:plegado"
+              {...INFO_GRUPO.sin_conversacion}
+              sesiones={sinConversacion}
+            />
+          )}
         </div>
       ) : (
         <Grupo

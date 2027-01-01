@@ -103,6 +103,7 @@ export function BarraSubHero({
   ariaNavegacion,
   enlaces,
   estadoDerecha,
+  className,
 }: {
   tituloId: string;
   titulo: string;
@@ -110,9 +111,15 @@ export function BarraSubHero({
   ariaNavegacion: string;
   enlaces: readonly EnlaceHero[];
   estadoDerecha?: React.ReactNode;
+  className?: string;
 }) {
   return (
-    <div className="flex flex-col gap-3 border-t border-sidebar-border pt-4 lg:flex-row lg:items-center lg:justify-between">
+    <div
+      className={cn(
+        'flex flex-col gap-3 border-t border-sidebar-border pt-4 lg:flex-row lg:items-center lg:justify-between',
+        className
+      )}
+    >
       <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-5 sm:gap-y-2">
         <div className="flex items-center gap-2">
           <Icono className="size-4.5 shrink-0 text-laton" aria-hidden />

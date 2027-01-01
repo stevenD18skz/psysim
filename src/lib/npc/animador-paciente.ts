@@ -36,6 +36,7 @@ import {
   expresionPara,
   type GestoPaciente,
 } from './comportamiento';
+import { MaticesRostro } from './matices-rostro';
 import { type Ademan, ademanesDeHabla, type MomentoClave, momentosClave } from './gestos-habla';
 import { AJUSTES_CUERPO } from './poses-gestos';
 import { adaptarClipSentado, clipSentado, type Piernas, type Postura } from './postura';
@@ -80,7 +81,7 @@ const DISTANCIA_ATENCION = 4.5;
 const MIRADA_DESVIADA = { giro: 0.5, cabeceo: -0.15 };
 const DURACION_PARPADEO_S = 0.16;
 /** Cuánto se desplazan los ojos dentro de la cara al mirar (m, en el espacio de la cabeza). */
-const RECORRIDO_OJOS = { x: 0.0065, y: 0.0045 };
+const RECORRIDO_OJOS = { x: 0.0042, y: 0.0028 };
 /** Duración de un levantamiento breve de cejas (señal de atención, al tomar la palabra) (s). */
 const DURACION_CEJAS_S = 0.55;
 const DURACION_SUSPIRO_S = 2.4;
@@ -294,6 +295,9 @@ export class AnimadorPaciente {
   private momentos: readonly MomentoClave[] = [];
   private siguienteMomento = 0;
   private inicioNegar = -Infinity;
+
+  private readonly matices = new MaticesRostro();
+  private dtRostro = 0;
 
   private readonly q = new Quaternion();
   private readonly ejeX = new Vector3(1, 0, 0);
@@ -574,6 +578,7 @@ export class AnimadorPaciente {
    */
   avanzar = (dt: number, camara: Vector3) => {
     this.tiempo += dt;
+    this.dtRostro = dt;
 
     for (const { hueso, rotacion, escala, posicion } of this.reposo) {
       hueso.quaternion.copy(rotacion);
@@ -1059,7 +1064,8 @@ export class AnimadorPaciente {
     e.cejaInclinacion += g.cejaInclinacion;
     e.cejaAsimetria += g.cejaAsimetria;
     e.sonrisa += g.sonrisa;
-    this.rostro.aplicar(e, this.cierre, habla);
+    this.matices.aplicar(e, this.emocion, this.dtRostro);
+    this.rostro.aplicar(e, this.cierre, habla, tiempo);
   }
 
   /** Rota un hueso sobre uno de sus ejes locales (después de lo que dejó el mixer). */

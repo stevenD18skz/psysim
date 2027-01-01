@@ -36,11 +36,11 @@ const PACIENTES = {
 };
 
 /**
- * Altura aproximada de los ojos de los personajes (m): de pie, ~1,17; sentados, unos 0,7 m sobre
- * el asiento (`npc.alturaAsiento`, 0,56 por defecto).
+ * Altura aproximada de los ojos de los personajes (m): de pie, ~1,57; sentados, unos 0,64 m sobre
+ * el asiento (`npc.alturaAsiento`, 0,48 por defecto).
  */
 function alturaOjos(npc) {
-  return npc.postura === 'de-pie' ? 1.17 : (npc.alturaAsiento ?? 0.56) + 0.7;
+  return npc.postura === 'de-pie' ? 1.57 : (npc.alturaAsiento ?? 0.48) + 0.64;
 }
 /** Distancia de la cámara al rostro (m): cuanto menor, más cerca. */
 const DISTANCIA = 0.8;

@@ -24,7 +24,7 @@ import { GESTOS_PROCEDURALES, METADATOS_GESTOS } from '@/lib/npc/repertorio-gest
 import { cn } from '@/lib/utils';
 
 /** Altura del asiento de la silla del laboratorio (m), la de las escenas de la simulación. */
-const ALTURA_ASIENTO = 0.56;
+const ALTURA_ASIENTO = 0.48;
 /** Los ojos del estudiante sentado frente al paciente. */
 const CAMARA_ESTUDIANTE: [number, number, number] = [0, 1.25, 1.7];
 const MIRAR_A: [number, number, number] = [0, 0.95, 0];

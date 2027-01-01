@@ -91,6 +91,8 @@ test.describe('configuración del escenario (Sprint 2)', () => {
     await ajustar.click();
     await page.getByText('Ver o editar el texto completo (avanzado)').click();
     await expect(comportamiento).toHaveValue(/Eres Marta Lucía/);
+    // Los ajustes se abren en un diálogo: se cierra para volver a la lista de casos.
+    await page.getByRole('button', { name: 'Listo' }).click();
 
     // Solo un escenario seleccionado a la vez.
     await page.getByTestId('escenario-E-02').click();
@@ -155,6 +157,8 @@ test.describe('configuración del escenario (Sprint 2)', () => {
   });
 
   test('HU-07: guarda un escenario ajustado como caso propio y lo elimina', async ({ page }) => {
+    // Guarda, recarga y elimina contra Supabase: con el equipo cargado roza los 30 s.
+    test.setTimeout(60_000);
     const nombre = `${PREFIJO} Duelo grupo A`;
     const prompt = `${PREFIJO}: Eres Marta Lucía y hoy estás especialmente reservada con el estudiante.`;
 
@@ -169,6 +173,7 @@ test.describe('configuración del escenario (Sprint 2)', () => {
     // El texto completo es la opción avanzada, plegada bajo los ajustes guiados.
     await page.getByText('Ver o editar el texto completo (avanzado)').click();
     await comportamiento.fill(prompt);
+    await page.getByRole('button', { name: 'Listo' }).click();
     await expect(page.getByText('Usará el texto que editaste.')).toBeVisible();
     await guardar.click();
     await page.getByLabel('Nombre del caso').fill(nombre);
@@ -190,6 +195,7 @@ test.describe('configuración del escenario (Sprint 2)', () => {
       await page.getByText('Ver o editar el texto completo (avanzado)').click();
     }
     await expect(comportamiento).toHaveValue(prompt);
+    await page.getByRole('button', { name: 'Listo' }).click();
 
     await page.getByRole('button', { name: `Eliminar el caso ${nombre}` }).click();
     await page.getByRole('button', { name: 'Sí, eliminar' }).click();
@@ -205,7 +211,7 @@ test.describe('configuración del escenario (Sprint 2)', () => {
     await expect(page).toHaveURL(/\/configuracion\/casos\/nuevo$/);
 
     await page.getByLabel('Título del caso').fill(titulo);
-    await page.getByLabel('Competencia que se entrena').fill('Escucha activa');
+    await page.getByRole('textbox', { name: 'Competencia que se entrena' }).fill('Escucha activa');
     await page.getByLabel('Nombre', { exact: true }).fill('Camila Rojas');
     await page.getByLabel('Edad').fill('29');
     await page
@@ -213,7 +219,9 @@ test.describe('configuración del escenario (Sprint 2)', () => {
       .fill('Llega a consulta tras perder su empleo y sentirse sin rumbo.');
     await page.getByRole('button', { name: 'tristeza persistente' }).click();
     await page.getByRole('button', { name: 'reservado' }).click();
-    await page.getByLabel('Frase de apertura').fill('Hola, no sé por dónde empezar.');
+    await page
+      .getByRole('textbox', { name: 'Frase de apertura' })
+      .fill('Hola, no sé por dónde empezar.');
 
     // La ficha cuenta al paciente en lenguaje cotidiano.
     await expect(page.getByText('Para guardar te falta')).toBeHidden();
@@ -282,7 +290,9 @@ test.describe('simulación del estudiante (Sprint 2)', () => {
     // Escape no lo cierra en silencio: pregunta si se deja para después, con la hora límite.
     await page.keyboard.press('Escape');
     const ahoraNo = page.getByRole('alertdialog', { name: '¿Dejarla para después?' });
-    await expect(ahoraNo).toContainText('Tienes hasta las');
+    await expect(ahoraNo).toContainText(
+      /Vuelve desde Mis prácticas antes de las \d{1,2}:\d{2}\s[ap]\.\sm\. [A-Z]/
+    );
     await ahoraNo.getByRole('button', { name: 'Seguir leyendo' }).click();
     await expect(ahoraNo).toBeHidden();
     await expect(instrucciones).toBeVisible();

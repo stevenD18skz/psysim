@@ -91,11 +91,61 @@ describe('ordenarRevisiones', () => {
 });
 
 describe('senalesRevision', () => {
-  it('cuenta los días de espera y marca las prácticas muy cortas', () => {
-    expect(senalesRevision(ana1, AHORA)).toEqual({ esperaDias: 7, corta: false });
-    expect(senalesRevision(bruno, AHORA)).toEqual({ esperaDias: 1, corta: true });
+  it('separa duración corta de pocas intervenciones y excluye prácticas sin conversación', () => {
+    expect(senalesRevision(ana1, AHORA)).toEqual({
+      esperaDias: 7,
+      duracionCorta: false,
+      pocasIntervenciones: false,
+    });
+    expect(senalesRevision(bruno, AHORA)).toEqual({
+      esperaDias: 1,
+      duracionCorta: true,
+      pocasIntervenciones: true,
+    });
     expect(senalesRevision(ana2, AHORA).esperaDias).toBeNull();
-    expect(senalesRevision(enCurso, AHORA)).toEqual({ esperaDias: null, corta: false });
+    expect(senalesRevision(enCurso, AHORA)).toEqual({
+      esperaDias: null,
+      duracionCorta: false,
+      pocasIntervenciones: false,
+    });
+
+    const largaConPocas = sesion({
+      id: 'larga-pocas',
+      inicio: '2026-10-17T09:00:00.000Z',
+      fin: '2026-10-17T09:15:00.000Z',
+      intervenciones: 2,
+    });
+    expect(senalesRevision(largaConPocas, AHORA)).toEqual({
+      esperaDias: 1,
+      duracionCorta: false,
+      pocasIntervenciones: true,
+    });
+
+    const breveConVarias = sesion({
+      id: 'breve-varias',
+      inicio: '2026-10-17T09:00:00.000Z',
+      fin: '2026-10-17T09:02:00.000Z',
+      intervenciones: 5,
+    });
+    expect(senalesRevision(breveConVarias, AHORA)).toEqual({
+      esperaDias: 1,
+      duracionCorta: true,
+      pocasIntervenciones: false,
+    });
+
+    const sinConversacion = sesion({
+      id: 'sin-conv',
+      estado: 'interrumpida',
+      comenzada: true,
+      inicio: '2026-10-17T09:00:00.000Z',
+      fin: '2026-10-17T09:30:57.000Z',
+      intervenciones: 0,
+    });
+    expect(senalesRevision(sinConversacion, AHORA)).toEqual({
+      esperaDias: null,
+      duracionCorta: false,
+      pocasIntervenciones: false,
+    });
   });
 });
 

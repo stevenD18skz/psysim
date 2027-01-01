@@ -11,55 +11,38 @@ import { ACCIONES_NPC } from './acciones';
 import { buscarModeloNpc, urlModeloNpc } from './catalogo';
 import { RigNpc } from './rig';
 
-const VARIANTES = [
-  ['julian', 'leo', 'e-04'],
-  ['hernan', 'leo', 'e-07'],
-  ['yolanda', 'lucia', 'e-08'],
-  ['sara', 'lucia', 'e-09'],
-  ['daniela', 'lucia', 'e-10'],
-  ['paola', 'lucia', 'e-11'],
+const CASOS = [
+  ['rosa', 'e-01'],
+  ['tomas', 'e-02'],
+  ['lucia', 'e-03'],
+  ['julian', 'e-04'],
+  ['marina', 'e-05'],
+  ['leo', 'e-06'],
+  ['hernan', 'e-07'],
+  ['yolanda', 'e-08'],
+  ['sara', 'e-09'],
+  ['daniela', 'e-10'],
+  ['paola', 'e-11'],
+  ['ernesto', 'e-12'],
 ] as const;
 const ruta = (id: string) => urlModeloNpc(buscarModeloNpc(id));
+const jerarquia = async (id: string) => {
+  const skin = (await new NodeIO().read(`public${ruta(id)}`)).getRoot().listSkins()[0]!;
+  return skin.listJoints().map((n: Node) => ({
+    nombre: n.getName(),
+    hijos: n.listChildren().map(h => h.getName()),
+  }));
+};
 
-describe.each(VARIANTES)('variante %s', (id, base, escena) => {
-  it('conserva el rig completo, las matrices de enlace y las pistas de su base', async () => {
-    const io = new NodeIO();
-    const nuevo = await io.read(`public${ruta(id)}`);
-    const original = await io.read(`public${ruta(base)}`);
-    const skin = nuevo.getRoot().listSkins()[0]!;
-    const originalSkin = original.getRoot().listSkins()[0]!;
-    const describir = (n: Node) => ({
-      nombre: n.getName(),
-      traslacion: n.getTranslation(),
-      rotacion: n.getRotation(),
-      escala: n.getScale(),
-      hijos: n.listChildren().map(h => h.getName()),
-    });
-    expect(skin.listJoints().map(describir)).toEqual(originalSkin.listJoints().map(describir));
-    expect(skin.getInverseBindMatrices()!.getArray()).toEqual(
-      originalSkin.getInverseBindMatrices()!.getArray()
-    );
-    const animations = nuevo.getRoot().listAnimations();
-    expect(animations.map(a => a.getName())).toEqual([...ACCIONES_NPC]);
-    for (const [i, animation] of animations.entries()) {
-      const channels = animation.listChannels();
-      const originalChannels = original.getRoot().listAnimations()[i]!.listChannels();
-      expect(channels.length).toBe(originalChannels.length);
-      for (const [j, channel] of channels.entries()) {
-        const reference = originalChannels[j]!;
-        expect(channel.getTargetNode()!.getName()).toBe(reference.getTargetNode()!.getName());
-        expect(channel.getTargetPath()).toBe(reference.getTargetPath());
-        expect(channel.getSampler()!.getInterpolation()).toBe(
-          reference.getSampler()!.getInterpolation()
-        );
-        expect(channel.getSampler()!.getInput()!.getArray()).toEqual(
-          reference.getSampler()!.getInput()!.getArray()
-        );
-        expect(channel.getSampler()!.getOutput()!.getArray()).toEqual(
-          reference.getSampler()!.getOutput()!.getArray()
-        );
-      }
-    }
+it('cada caso oficial tiene un personaje distinto', () => {
+  expect(new Set(CASOS.map(c => c[0])).size).toBe(12);
+});
+
+describe.each(CASOS)('personaje %s', (id, escena) => {
+  it('comparte el esqueleto y las 13 animaciones con los demás', async () => {
+    expect(await jerarquia(id)).toEqual(await jerarquia('rosa'));
+    const glb = await leerGlb(ruta(id));
+    expect(glb.animaciones.map(a => a.name)).toEqual([...ACCIONES_NPC]);
   });
 
   it('cada clip enlaza sus pistas y deforma vértices sin valores inválidos', async () => {
@@ -123,17 +106,16 @@ describe.each(VARIANTES)('variante %s', (id, base, escena) => {
     }
   });
 
-  it('tiene geometría propia y está asignada al caso correspondiente', async () => {
-    const glb = await leerGlb(ruta(id));
-    const original = await leerGlb(ruta(base));
-    const geometria = (modelo: typeof glb) => {
+  it('tiene geometría propia y está asignado al caso correspondiente', async () => {
+    const geometria = async (modelo: string) => {
       const positions: number[] = [];
-      modelo.escena.traverse(n => {
+      (await leerGlb(ruta(modelo))).escena.traverse(n => {
         if (n instanceof SkinnedMesh) positions.push(...n.geometry.attributes.position!.array);
       });
       return positions;
     };
-    expect(geometria(glb)).not.toEqual(geometria(original));
+    const otro = id === 'rosa' ? 'lucia' : 'rosa';
+    expect(await geometria(id)).not.toEqual(await geometria(otro));
     const json = JSON.parse(readFileSync(`public/scenes/${escena}.json`, 'utf8'));
     expect(json.npc.personaje).toBe(id);
   });

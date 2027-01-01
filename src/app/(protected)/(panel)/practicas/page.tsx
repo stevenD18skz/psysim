@@ -29,12 +29,18 @@ import {
   GuiaConsultorioEstudiante,
   HistorialPracticasEstudiante,
 } from '@/components/practicas/historial-practicas-estudiante';
+import { Button } from '@/components/ui/button';
 import { requerirEstudiante } from '@/lib/auth/dal';
 import { formatearDuracion } from '@/lib/conversacion/resumen';
 import { formatearDia, formatearNota } from '@/lib/estudiantes/estudiantes';
-import { cierrePorInactividad, formatearHora } from '@/lib/fechas';
-import { duracionSesion, esInterrupcionSinConversacion } from '@/lib/sesiones/estados';
+import { formatearHora } from '@/lib/fechas';
+import {
+  duracionSesion,
+  esInterrupcionSinConversacion,
+  ultimaRetroalimentacionPublicada,
+} from '@/lib/sesiones/estados';
 import { obtenerPanelEstudiante, type PracticaEstudiante } from '@/lib/sesiones/queries';
+import { vencimientoEfectivo } from '@/lib/sesiones/vencimiento';
 import { cn } from '@/lib/utils';
 
 export const metadata: Metadata = {
@@ -72,7 +78,7 @@ export default async function PracticasPage() {
   const intervencionesTotales = conConversacion.reduce((acc, s) => acc + s.intervenciones, 0);
   const conNotasEnFrases = conRetro.filter(s => s.totalAnotaciones > 0).length;
 
-  const ultimaConRetro = conRetro[0] ?? null;
+  const ultimaConRetro = ultimaRetroalimentacionPublicada(conRetro);
   const pendienteReflexion = conConversacion.find(s => !s.tieneReflexion) ?? null;
 
   const competenciasPracticadas = Array.from(
@@ -225,15 +231,19 @@ export default async function PracticasPage() {
                       </div>
                     </div>
                     <Link
-                      href={`/resultados?sesion=${pendienteReflexion.id}`}
-                      className="inline-flex min-h-8 shrink-0 items-center rounded-lg border bg-background px-3 py-1 text-xs font-semibold text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
+                      href={`/resultados?sesion=${pendienteReflexion.id}#reflexion`}
+                      className="inline-flex min-h-8 shrink-0 items-center justify-center rounded-lg border bg-background px-3 py-1 text-xs font-semibold text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
                     >
                       Escribir reflexión
                     </Link>
                   </section>
                 )}
 
-                <HistorialPracticasEstudiante practicas={practicas} promedio={promedio} />
+                <HistorialPracticasEstudiante
+                  practicas={practicas}
+                  promedio={promedio}
+                  destacadaId={ultimaConRetro?.id ?? null}
+                />
               </>
             )}
           </div>
@@ -253,33 +263,32 @@ export default async function PracticasPage() {
                 </h2>
               </div>
 
+              {/* El código y los docentes vinculados ya figuran en el encabezado; aquí quedan solo
+                  los datos complementarios y las competencias trabajadas. */}
               <dl className="space-y-2.5 text-xs">
                 <div className="flex items-baseline justify-between gap-2 border-b pb-2">
-                  <dt className="text-muted-foreground">Estudiante</dt>
+                  <dt className="text-muted-foreground">Nombre completo</dt>
                   <dd className="text-right font-semibold text-foreground">{perfil.nombre}</dd>
                 </div>
-                {perfil.codigoInstitucional && (
-                  <div className="flex items-baseline justify-between gap-2 border-b pb-2">
-                    <dt className="text-muted-foreground">Código estudiantil</dt>
-                    <dd className="font-mono text-foreground tabular-nums">
-                      {perfil.codigoInstitucional}
+                <div
+                  className={cn(
+                    'flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2',
+                    docentesVinculados.length === 0 && 'border-b pb-2'
+                  )}
+                >
+                  <dt className="shrink-0 text-muted-foreground">Correo institucional</dt>
+                  <dd className="min-w-0 font-mono break-all text-foreground sm:text-right">
+                    {perfil.correo}
+                  </dd>
+                </div>
+                {docentesVinculados.length === 0 && (
+                  <div className="flex items-baseline justify-between gap-2">
+                    <dt className="text-muted-foreground">Docente a cargo</dt>
+                    <dd className="text-right font-semibold text-foreground">
+                      Pendiente de vinculación por tu docente
                     </dd>
                   </div>
                 )}
-                <div className="flex items-baseline justify-between gap-2 border-b pb-2">
-                  <dt className="text-muted-foreground">Correo institucional</dt>
-                  <dd className="truncate font-mono text-foreground">{perfil.correo}</dd>
-                </div>
-                <div className="flex items-baseline justify-between gap-2">
-                  <dt className="text-muted-foreground">
-                    {docentesVinculados.length === 1 ? 'Docente a cargo' : 'Docentes a cargo'}
-                  </dt>
-                  <dd className="text-right font-semibold text-foreground">
-                    {docentesVinculados.length > 0
-                      ? nombresDocentes
-                      : 'Pendiente de vinculación por tu docente'}
-                  </dd>
-                </div>
               </dl>
 
               {competenciasPracticadas.length > 0 && (
@@ -424,8 +433,9 @@ function BloqueCodigo({
 
 /** La práctica abierta: flota sobre la franja superior cuando hay una entrevista en curso. */
 function BloqueAbierta({ sesion, ahora }: { sesion: PracticaEstudiante; ahora: Date }) {
-  const plazo = cierrePorInactividad(sesion.ultimaActividad);
+  const { vence: plazo, motivo } = vencimientoEfectivo(sesion);
   const cerrandose = plazo < ahora;
+  const causa = motivo === 'consulta' ? 'porque terminó el tiempo de consulta' : 'por inactividad';
   return (
     <section
       aria-labelledby="abierta-titulo"
@@ -464,11 +474,11 @@ function BloqueAbierta({ sesion, ahora }: { sesion: PracticaEstudiante; ahora: D
             <Clock className="size-4 shrink-0 text-laton" aria-hidden />
             {cerrandose
               ? sesion.comenzada
-                ? 'Se está cerrando por inactividad. Tu docente revisará lo que alcanzaste a conversar.'
+                ? `Se está cerrando ${causa}. Tu docente revisará lo que alcanzaste a conversar.`
                 : 'Se está cerrando por inactividad. Si aún debes hacerla, pídele un código nuevo a tu docente.'
               : sesion.comenzada
-                ? `En curso · vuelve antes de las ${formatearHora(plazo)} para continuar donde ibas.`
-                : `Sin empezar · vuelve antes de las ${formatearHora(plazo)}. Después se cierra y el código deja de servir.`}
+                ? `En curso · vuelve antes de las ${formatearHora(plazo)}${motivo === 'consulta' ? ' (límite de la consulta)' : ''} para continuar donde ibas.`
+                : `Sin empezar · vuelve antes de las ${formatearHora(plazo)} Después se cierra y el código deja de servir.`}
           </p>
         </div>
         {cerrandose === false && (
@@ -559,13 +569,16 @@ function DestacadoUltimaRetroalimentacion({ sesion }: { sesion: PracticaEstudian
             </p>
           </div>
         )}
-        <Link
-          href={`/practicas/${sesion.id}`}
-          className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-salvia-suave px-3.5 py-1.5 text-xs font-semibold text-salvia-oscuro transition-colors hover:bg-salvia-suave/80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
+        <Button
+          asChild
+          variant="default"
+          className="h-auto min-h-11 w-full py-2.5 text-center leading-snug whitespace-normal sm:min-h-10 sm:py-2"
         >
-          <MessageSquareQuote className="size-3.5" aria-hidden />
-          Abrir retroalimentación completa
-        </Link>
+          <Link href={`/practicas/${sesion.id}`}>
+            <MessageSquareQuote aria-hidden />
+            Leer retroalimentación
+          </Link>
+        </Button>
       </div>
     </section>
   );
@@ -687,7 +700,7 @@ function EstadoInicialEstudiante({
 
           <div className="rounded-xl border bg-card p-4">
             <div className="flex items-center gap-2 text-xs font-bold text-foreground">
-              <UserCheck className="size-4 text-terracota" aria-hidden />
+              <UserCheck className="size-4 text-salvia" aria-hidden />
               <h3>Revisión hecha por tu docente</h3>
             </div>
             <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">

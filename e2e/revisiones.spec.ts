@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import { clienteAdmin, crearSesionEstudiante, limpiarCodigos } from './flujos';
 import {
+  elegirOpcion,
   hayCredencialesEstudiante,
   iniciarSesionComoDocente,
   MOTIVO_SIN_ESTUDIANTE,
@@ -51,18 +52,18 @@ test.describe('revisiones del docente', () => {
     await page.getByLabel('Buscar por estudiante o caso').fill(sesion!.codigo_estudiante);
     await expect(page).toHaveURL(new RegExp(`q=${sesion!.codigo_estudiante}`));
     // El estudiante de prueba acumula otras prácticas: se ubica la fila por su enlace.
-    const fila = page.locator(`li:has(> a[href="/sesiones/${sesionId}"])`);
+    const fila = page.locator(`li:has(a[href="/sesiones/${sesionId}"])`);
     await expect(fila).toBeVisible();
     await expect(fila).toContainText(sesion!.nombre_estudiante);
     await expect(fila).toContainText('1 intervención');
 
     // Agrupada por estudiante: el grupo con lo pendiente aparece abierto.
-    await page.getByLabel('Ver').selectOption('estudiante');
+    await elegirOpcion(page, 'Ver', 'Por estudiante');
     await expect(page).toHaveURL(/agrupar=estudiante/);
     await expect(page.getByText(/por revisar/).first()).toBeVisible();
 
     // Matriz estudiantes × casos.
-    await page.getByLabel('Ver').selectOption('matriz');
+    await elegirOpcion(page, 'Ver', 'Estudiantes × casos');
     const matriz = page.getByRole('region', { name: 'Estudiantes × casos' });
     await expect(
       matriz.getByRole('rowheader', { name: new RegExp(sesion!.nombre_estudiante) })

@@ -57,13 +57,22 @@ function Cronometro({
   );
 }
 
+const restante = (minutos: number) =>
+  `${minutos === 1 ? 'Queda' : 'Quedan'} ${enMinutos(minutos)} de consulta`;
+
 /**
  * Tiempo de consulta, discreto: cuántos minutos quedan, el aviso de los 3 minutos finales y, al
  * cumplirse, la invitación a cerrar. Sin rojo, sin segundos y sin parpadeos: el estudiante encuadra
  * el tiempo como en una consulta real, no corre contra un reloj. El lector de pantalla solo
  * anuncia los cambios de fase, no cada minuto.
  */
-export function IndicadorConsulta({ compacto = false }: { compacto?: boolean }) {
+export function IndicadorConsulta({
+  compacto = false,
+  soloAvisos = false,
+}: {
+  compacto?: boolean;
+  soloAvisos?: boolean;
+}) {
   const tiempo = useTiempoConsulta();
   if (!tiempo || tiempo.fase === 'vencida') return null;
 
@@ -74,13 +83,19 @@ export function IndicadorConsulta({ compacto = false }: { compacto?: boolean }) 
       : fase === 'cumplida'
         ? TEXTO_TIEMPO.cumplida
         : fase === 'por_terminar'
-          ? `Quedan ${enMinutos(minutosRestantes(tiempo))} de consulta`
+          ? restante(minutosRestantes(tiempo))
           : compacto
             ? `${minutosRestantes(tiempo)} min`
-            : `Quedan ${enMinutos(minutosRestantes(tiempo))} de consulta`;
+            : restante(minutosRestantes(tiempo));
   const destacado = fase === 'por_terminar' || fase === 'cumplida';
   const anuncio =
-    fase === 'por_terminar' ? TEXTO_TIEMPO.porTerminar : fase === 'cumplida' ? texto : '';
+    fase === 'por_terminar'
+      ? minutosRestantes(tiempo) === 3
+        ? TEXTO_TIEMPO.porTerminar
+        : 'Quedan menos de 3 minutos de consulta'
+      : fase === 'cumplida'
+        ? texto
+        : '';
 
   return (
     <span
@@ -88,11 +103,19 @@ export function IndicadorConsulta({ compacto = false }: { compacto?: boolean }) 
       data-fase={fase}
       className={cn(
         'flex items-center gap-1.5 tabular-nums',
-        destacado && 'font-medium text-foreground motion-safe:animate-in motion-safe:fade-in-0'
+        destacado && 'font-medium text-foreground motion-safe:animate-in motion-safe:fade-in-0',
+        soloAvisos &&
+          (destacado
+            ? 'rounded-lg bg-ambar-suave px-3 py-2 text-sm text-ambar shadow-md'
+            : 'sr-only')
       )}
     >
-      <Hourglass className="size-3.5 shrink-0" aria-hidden />
-      <span aria-hidden={anuncio !== ''}>{texto}</span>
+      {(!soloAvisos || destacado) && (
+        <>
+          <Hourglass className="size-3.5 shrink-0" aria-hidden />
+          <span aria-hidden={anuncio !== ''}>{texto}</span>
+        </>
+      )}
       <span role="status" className="sr-only">
         {anuncio}
       </span>
@@ -148,7 +171,7 @@ export function HudSesion({
     return (
       <aside
         aria-label="Datos de la práctica"
-        className="pointer-events-auto flex items-center gap-2 rounded-full border bg-card/90 py-1.5 pr-3.5 pl-3 text-sm shadow-md backdrop-blur"
+        className="pointer-events-auto flex min-w-0 items-center gap-2 rounded-full border bg-card/90 py-1.5 pr-3.5 pl-3 text-sm shadow-md backdrop-blur"
       >
         <CodigoCaso
           codigo={sesion.escenario.codigo}
@@ -162,7 +185,7 @@ export function HudSesion({
         </span>
         <span className="text-xs text-muted-foreground">{cronometro}</span>
         {duracionFinalSegundos === undefined && (
-          <span className="text-xs text-muted-foreground">
+          <span className="shrink-0 text-xs text-muted-foreground">
             <IndicadorConsulta compacto />
           </span>
         )}

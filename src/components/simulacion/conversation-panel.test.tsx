@@ -1,4 +1,13 @@
-import { act, cleanup, renderHook, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -131,5 +140,131 @@ describe('escritura del paciente en el panel', () => {
     expect(historial.querySelectorAll('[data-remitente="npc"]')).toHaveLength(1);
     expect(store.getState().npc.estado).toBe('esperando_input');
     expect(hacerFetch).toHaveBeenCalledOnce();
+  });
+});
+
+describe('lectura, borrador y foco de la conversación', () => {
+  it.each(['libreta', 'ajustes', 'diálogo'])(
+    'al terminar una respuesta respeta el foco de %s',
+    lugar => {
+      const store = montar();
+      expect(screen.getByRole('textbox')).toHaveFocus();
+      const { getByLabelText } = render(
+        <div role={lugar === 'diálogo' ? 'dialog' : undefined}>
+          {lugar === 'libreta' ? <textarea aria-label={lugar} /> : <button aria-label={lugar} />}
+        </div>
+      );
+      const externo = getByLabelText(lugar);
+      act(() => {
+        store.getState().npc.actualizarEstadoNPC('procesando');
+      });
+      externo.focus();
+      act(() => {
+        store.getState().npc.actualizarEstadoNPC('respondiendo');
+      });
+      act(() => {
+        store.getState().npc.actualizarEstadoNPC('esperando_input');
+      });
+      expect(externo).toHaveFocus();
+    }
+  );
+
+  it('conserva el borrador en memoria al explorar y volver', () => {
+    const panel = (visible: boolean) => (
+      <AppStoreProvider>
+        <ConversationPanel
+          visible={visible}
+          onFinalizar={vi.fn()}
+          finalizando={false}
+          onContinuar={vi.fn()}
+        />
+      </AppStoreProvider>
+    );
+    const vista = render(panel(true));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Borrador sin enviar' } });
+    vista.rerender(panel(false));
+    expect(screen.queryByRole('textbox')).toBeNull();
+    vista.rerender(panel(true));
+    expect(screen.getByRole('textbox')).toHaveValue('Borrador sin enviar');
+  });
+
+  it('respeta la relectura durante la respuesta progresiva hasta solicitar el último mensaje', () => {
+    const store = montar();
+    const lista = screen.getByRole('list');
+    Object.defineProperties(lista, { scrollHeight: { value: 800 }, clientHeight: { value: 200 } });
+    act(() => {
+      store.getState().npc.actualizarEstadoNPC('procesando');
+      store.getState().conversacion.agregarMensaje({
+        id: 'respuesta',
+        remitente: 'npc',
+        contenido: INICIO,
+        timestamp: SESION_ACTIVA.inicio,
+      });
+      store.getState().npc.actualizarEstadoNPC('respondiendo');
+    });
+    lista.scrollTop = 120;
+    fireEvent.scroll(lista);
+    avanzar(500);
+    expect(lista.scrollTop).toBe(120);
+    avanzar(5000);
+    expect(lista.scrollTop).toBe(120);
+    fireEvent.click(screen.getByRole('button', { name: 'Ir al último mensaje' }));
+    expect(lista.scrollTop).toBe(800);
+    expect(lista).toHaveFocus();
+  });
+
+  it('contiene el foco en la confirmación y lo devuelve al cancelar con Escape', async () => {
+    const store = montar();
+    const usuario = userEvent.setup();
+    act(() => {
+      store.getState().conversacion.agregarMensaje({
+        id: 'origen',
+        remitente: 'estudiante',
+        contenido: 'Ejemplo',
+        timestamp: SESION_ACTIVA.inicio,
+      });
+    });
+    const origen = screen.getByRole('button', { name: 'Ensayar otra respuesta' });
+    await usuario.click(origen);
+    const seguir = screen.getByRole('button', { name: 'Seguir como estaba' });
+    expect(seguir).toHaveFocus();
+    await usuario.tab({ shift: true });
+    expect(screen.getByRole('button', { name: 'Volver y reformular' })).toHaveFocus();
+    await usuario.tab();
+    expect(seguir).toHaveFocus();
+    await usuario.keyboard('{Escape}');
+    await waitFor(() => expect(origen).toHaveFocus());
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('un cierre vuelve a mostrar la conversación plegada', () => {
+    const store = montar();
+    fireEvent.click(screen.getByRole('button', { name: 'Plegar conversación' }));
+    expect(screen.getByRole('button', { name: 'Mostrar conversación' })).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    );
+    act(() => store.getState().conversacion.establecerCierre('tiempo'));
+    expect(screen.getByTestId('aviso-cierre')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Plegar conversación' })).toBeNull();
+  });
+
+  it('al fallar una respuesta se abre el panel y la confirmación de terminar permite volver', async () => {
+    const store = montar();
+    const usuario = userEvent.setup();
+    act(() => {
+      store.getState().npc.actualizarEstadoNPC('procesando');
+    });
+    await usuario.click(screen.getByRole('button', { name: 'Plegar conversación' }));
+    act(() => {
+      store.getState().npc.actualizarEstadoNPC('error_comunicacion');
+    });
+    expect(screen.getByRole('button', { name: 'Reintentar' })).toHaveFocus();
+    await usuario.click(screen.getByRole('button', { name: 'Terminar práctica' }));
+    expect(screen.getByRole('button', { name: 'Volver' })).toHaveFocus();
+    await usuario.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Terminar práctica' })).toHaveFocus()
+    );
   });
 });

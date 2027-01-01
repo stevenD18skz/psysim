@@ -196,8 +196,8 @@ export function ContenidoManual({ enDialogo = false }: { enDialogo?: boolean }) 
           <h3>2.3 Moverte y conversar en el consultorio 3D</h3>
           <p>
             En tu primera práctica verás una pista a la vez junto a los botones. Cada una aparece
-            durante 10 segundos. Puedes volver a consultar los atajos con{' '}
-            <ControlCitado>Controles</ControlCitado>.
+            durante 10 segundos y puedes omitirlas. Los atajos siguen disponibles en{' '}
+            <ControlCitado>Ajustes y ayuda</ControlCitado>.
           </p>
           <div className="overflow-x-auto rounded-xl border bg-card">
             <table className="w-full text-left text-sm">
@@ -234,8 +234,13 @@ export function ContenidoManual({ enDialogo = false }: { enDialogo?: boolean }) 
               intervención (tu docente verá también esos intentos).
             </li>
             <li>
-              En <ControlCitado>Ajustes del consultorio</ControlCitado> puedes desactivar el
-              ambiente emocional y el sonido.
+              <ControlCitado>Plegar conversación</ControlCitado> reduce el panel a su encabezado
+              para ver mejor al paciente. Lo que llevabas escrito se conserva.
+            </li>
+            <li>
+              En <ControlCitado>Ajustes y ayuda</ControlCitado> puedes desactivar el ambiente
+              emocional, cambiar la voz, ver los controles y abrir este manual. El sonido se
+              silencia con su propio botón.
             </li>
             <li>
               Cuando falten 3 minutos verás el aviso correspondiente y, al cumplirse el tiempo, la

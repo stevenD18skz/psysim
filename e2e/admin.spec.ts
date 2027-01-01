@@ -37,9 +37,11 @@ test.describe('Administrador', () => {
 
   test('entra a su panel y también trabaja como docente', async ({ page }) => {
     await iniciarSesionComoAdmin(page);
-    // Aterriza en su bandeja, con la navegación de administración.
-    await expect(page.getByRole('navigation', { name: 'Administración' })).toBeVisible();
+    // Aterriza en su bandeja. En escritorio, la administración está en el menú lateral; los accesos
+    // del encabezado repetirían lo mismo y solo se muestran en el celular.
     const menu = page.getByRole('navigation', { name: 'Navegación principal' });
+    await expect(menu.getByRole('link', { name: /Paciente con IA/ })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Administración' })).toBeHidden();
     await menu.getByRole('link', { name: /Docentes/ }).click();
     await expect(page).toHaveURL(/\/admin$/);
     await expect(page.getByRole('heading', { name: 'Docentes', level: 1 })).toBeVisible();

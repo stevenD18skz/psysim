@@ -1,7 +1,7 @@
 'use client';
 
 import { Check, Loader2, NotebookPen } from 'lucide-react';
-import { useId, useState, useTransition } from 'react';
+import { useEffect, useId, useRef, useState, useTransition } from 'react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
@@ -24,14 +24,23 @@ const PREGUNTAS = [
 export function ReflexionEstudiante({
   sesionId,
   inicial,
+  id = 'reflexion',
 }: {
   sesionId: string;
   inicial: { contenido: string; actualizadoEn: string } | null;
+  id?: string;
 }) {
   const idCampo = useId();
   const [texto, setTexto] = useState(inicial?.contenido ?? '');
   const [guardado, setGuardado] = useState(inicial);
   const [guardando, startTransition] = useTransition();
+
+  // Al llegar con un clic, la página monta después de su esqueleto y el navegador ya no busca el
+  // ancla: sin esto, «Escribir reflexión» dejaba el campo fuera de la vista.
+  const seccion = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (window.location.hash === `#${id}`) seccion.current?.scrollIntoView({ block: 'start' });
+  }, [id]);
 
   const sinCambios = texto.trim() === (guardado?.contenido ?? '');
 
@@ -56,8 +65,10 @@ export function ReflexionEstudiante({
 
   return (
     <section
+      ref={seccion}
+      id={id}
       aria-labelledby={`${idCampo}-titulo`}
-      className="flex flex-col gap-3 rounded-xl bg-salvia-suave p-5"
+      className="flex scroll-mt-24 flex-col gap-3 rounded-xl bg-salvia-suave p-5"
     >
       <div className="flex flex-col gap-1">
         <h2
@@ -150,7 +161,7 @@ export function ReflexionLeida({
       </h2>
       <p className="leading-relaxed whitespace-pre-wrap">{contenido}</p>
       <p className="text-xs text-muted-foreground">
-        Escrita por el estudiante al terminar · {formatearFechaHora(actualizadoEn)}. Puedes usarla
+        Escrita por el estudiante al terminar · {formatearFechaHora(actualizadoEn)} Puedes usarla
         como punto de partida de la conversación posterior.
       </p>
     </section>

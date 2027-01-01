@@ -184,7 +184,8 @@ describe('MenuCuenta', () => {
     expect(brote).toBeChecked();
     expect(guardarAvatar).toHaveBeenLastCalledWith('brote', perfil.id);
 
-    await user.click(screen.getByRole('button', { name: 'Guardar' }));
+    // El aviso se pinta antes de que termine el intento: el botón aún puede decir «Guardando…».
+    await user.click(await screen.findByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(cuenta).toHaveFocus());
     await user.click(cuenta);
     await user.click(screen.getByRole('menuitem', { name: 'Cambiar avatar' }));

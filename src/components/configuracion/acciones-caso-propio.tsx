@@ -55,7 +55,7 @@ export function AccionesCasoPropio({
 
   if (confirmando) {
     return (
-      <div role="alert" className="flex w-full items-center gap-1 pl-2 text-sm">
+      <div role="alert" className="flex w-full flex-wrap items-center gap-1 pl-2 text-sm">
         <span className="mr-auto font-medium text-destructive">¿Eliminar?</span>
         <Button
           type="button"
@@ -83,7 +83,7 @@ export function AccionesCasoPropio({
 
   const tamano = soloIconos ? 'icon-sm' : 'sm';
   return (
-    <div className="flex w-full items-center gap-1">
+    <div className="flex w-full flex-wrap items-center gap-1">
       <Button asChild variant="ghost" size={tamano}>
         <Link
           href={`/configuracion/casos/${casoId}`}

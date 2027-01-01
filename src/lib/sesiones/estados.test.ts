@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { duracionSesion, estaPorRevisar, estadoCortoSesion, estadoVisibleSesion } from './estados';
+import {
+  accionRevisionDocente,
+  duracionSesion,
+  estaPorRevisar,
+  estadoCortoSesion,
+  estadoVisibleSesion,
+  ultimaRetroalimentacionPublicada,
+} from './estados';
 
 const base = {
   estado: 'finalizada' as const,
@@ -108,6 +115,62 @@ describe('estaPorRevisar', () => {
     expect(estaPorRevisar({ ...base, retroalimentacion: { publicada: true, nota: 4 } })).toBe(
       false
     );
+  });
+});
+
+describe('accionRevisionDocente', () => {
+  it('alinea la acción con estaPorRevisar y no invita a revisar prácticas sin conversación', () => {
+    expect(accionRevisionDocente({ ...base, estado: 'en_curso' })).toBe('Ver estado');
+    expect(
+      accionRevisionDocente({ ...base, retroalimentacion: { publicada: true, nota: 4.5 } })
+    ).toBe('Ver revisión');
+    expect(
+      accionRevisionDocente({ ...base, retroalimentacion: { publicada: false, nota: null } })
+    ).toBe('Continuar revisión');
+    expect(
+      accionRevisionDocente({ ...base, estado: 'interrumpida', comenzada: true, intervenciones: 0 })
+    ).toBe('Ver detalle');
+    expect(
+      accionRevisionDocente({
+        ...base,
+        estado: 'interrumpida',
+        comenzada: false,
+        intervenciones: 0,
+      })
+    ).toBe('Ver detalle');
+    expect(
+      accionRevisionDocente({ ...base, estado: 'interrumpida', comenzada: true, intervenciones: 1 })
+    ).toBe('Revisar');
+    expect(accionRevisionDocente(base)).toBe('Revisar');
+  });
+});
+
+describe('ultimaRetroalimentacionPublicada', () => {
+  it('elige la retroalimentación con publicadaEn más reciente sin reordenar la lista', () => {
+    const recientePublicadaAntes = {
+      id: 'reciente',
+      inicio: '2026-11-15T10:00:00Z',
+      fin: '2026-11-15T10:20:00Z',
+      retroalimentacion: { publicada: true, publicadaEn: '2026-11-15T12:00:00Z' },
+    };
+    const antiguaPublicadaHoy = {
+      id: 'antigua',
+      inicio: '2026-11-01T10:00:00Z',
+      fin: '2026-11-01T10:20:00Z',
+      retroalimentacion: { publicada: true, publicadaEn: '2026-11-18T09:00:00Z' },
+    };
+    const sinPublicar = {
+      id: 'borrador',
+      inicio: '2026-11-19T10:00:00Z',
+      fin: '2026-11-19T10:20:00Z',
+      retroalimentacion: { publicada: false, publicadaEn: null },
+    };
+    const entrada = [sinPublicar, recientePublicadaAntes, antiguaPublicadaHoy];
+
+    expect(ultimaRetroalimentacionPublicada(entrada)?.id).toBe('antigua');
+    expect(entrada.map(p => p.id)).toEqual(['borrador', 'reciente', 'antigua']);
+    expect(ultimaRetroalimentacionPublicada([sinPublicar])).toBeNull();
+    expect(ultimaRetroalimentacionPublicada([])).toBeNull();
   });
 });
 

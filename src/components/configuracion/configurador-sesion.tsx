@@ -799,7 +799,7 @@ export function ConfiguradorSesion({
         {/* Acciones */}
         <div
           data-tour="config-generar"
-          className="sticky bottom-4 z-10 mt-8 flex flex-col gap-3 rounded-xl border bg-card/95 p-3 shadow-[0_12px_32px_-12px_rgb(58_36_24/0.35)] backdrop-blur sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:p-4"
+          className="mt-8 flex flex-col gap-3 rounded-xl border bg-card p-3 sm:sticky sm:bottom-4 sm:z-10 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:bg-card/95 sm:p-4 sm:shadow-[0_12px_32px_-12px_rgb(58_36_24/0.35)] sm:backdrop-blur"
         >
           <GuardarComoCaso
             escenarioId={escenario?.id ?? null}

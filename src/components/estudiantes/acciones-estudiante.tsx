@@ -90,6 +90,7 @@ export function AccionesEstudiante({
           <Button
             variant="ghost"
             size="icon-sm"
+            className="size-9 sm:size-8"
             aria-label={`Más acciones para ${estudiante.nombre}`}
           >
             <MoreHorizontal aria-hidden />

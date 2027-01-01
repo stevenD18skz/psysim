@@ -7,7 +7,8 @@ escenario. Cubre HU-09 (carga del escenario) y prepara HU-11/HU-15 (NPC animado,
 
 ```
 public/models/
-├── muebles/   → mobiliario y decoración (sofás, plantas, lámparas, cuadros…)
+├── mobiliario/ → mobiliario propio, en un solo GLB (servido desde public, docs/personajes-3d.md)
+├── muebles/   → piezas sueltas de terceros (ya no las usa ninguna escena)
 ├── personajes/ → pacientes y NPC con esqueleto y 13 animaciones (servidos desde public, §4)
 ├── npcs/      → GLB estáticos antiguos (sin esqueleto; ya no los usa ninguna escena)
 └── entornos/  → (opcional) una sala completa en un solo GLB
@@ -47,23 +48,53 @@ Validado por `src/schemas/escena.schema.ts` (un test comprueba los seis archivos
 metros, eje Y arriba, suelo en y = 0, sala centrada en el origen; el estudiante entra por +Z y el
 paciente está hacia -Z. Rotaciones en grados.
 
-| Campo                 | Descripción                                                                                                                                                              |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `sala`                | Medidas y colores de la sala procedural (suelo, paredes, friso, techo).                                                                                                  |
-| `entorno.modelo`      | (Opcional) GLB de la sala completa; reemplaza la sala procedural.                                                                                                        |
-| `mobiliario[]`        | Muebles: `id`, `tipo`, `posicion`, `rotacion`, `escala`, `color`, `colision`.                                                                                            |
-| `mobiliario[].modelo` | (Opcional) GLB del mueble. Sin él —o si falla— se dibuja la versión procedural del `tipo`.                                                                               |
-| `mobiliario[].ajuste` | `{ "alto": m }` o `{ "ancho": m }` y `girar` (°) para normalizar GLB de terceros.                                                                                        |
-| `npc`                 | Posición/rotación del paciente, `personaje` (§4), `postura` (`sentado`/`de-pie`), `alturaAsiento`, `piernas`, `modelo`/`animaciones` (GLB propio) y `puntoConversacion`. |
-| `camara`              | Posición inicial de los ojos del estudiante, punto al que mira y `fov`.                                                                                                  |
-| `navegacion`          | `limites` (min/max por eje), `radioJugador` y `velocidad` (m/s).                                                                                                         |
-| `iluminacion`         | Color de fondo, luz ambiental, hemisférica, direccional (sombras) y lámparas.                                                                                            |
+| Campo                   | Descripción                                                                                                                                                              |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `sala`                  | Medidas y colores de la sala procedural (suelo, paredes, friso, techo).                                                                                                  |
+| `entorno.modelo`        | (Opcional) GLB de la sala completa; reemplaza la sala procedural.                                                                                                        |
+| `mobiliario[]`          | Muebles: `id`, `tipo`, `posicion`, `rotacion`, `escala`, `color`, `colision`.                                                                                            |
+| `mobiliario[].variante` | (Opcional) Qué pieza de ese tipo; la lista está debajo de esta tabla.                                                                                                    |
+| `mobiliario[].modelo`   | (Opcional) GLB propio de esa escena. Sin él se usa la pieza del mobiliario de PsySim.                                                                                    |
+| `mobiliario[].ajuste`   | `{ "alto": m }` o `{ "ancho": m }` y `girar` (°) para normalizar GLB de terceros.                                                                                        |
+| `npc`                   | Posición/rotación del paciente, `personaje` (§4), `postura` (`sentado`/`de-pie`), `alturaAsiento`, `piernas`, `modelo`/`animaciones` (GLB propio) y `puntoConversacion`. |
+| `camara`                | Posición inicial de los ojos del estudiante, punto al que mira y `fov`.                                                                                                  |
+| `navegacion`            | `limites` (min/max por eje), `radioJugador` y `velocidad` (m/s).                                                                                                         |
+| `iluminacion`           | Color de fondo, luz ambiental, hemisférica, direccional (sombras) y lámparas.                                                                                            |
 
-Tipos de mueble con versión procedural: `sofa`, `sillon`, `silla`, `mesa-centro`,
-`mesa-auxiliar`, `escritorio`, `estanteria`, `planta`, `lampara-pie`, `alfombra`, `cuadro`,
-`ventana`, `reloj`. El tipo `decoracion` es solo GLB (tazas, libros, lámparas de escritorio).
+Tipos de mueble, todos en `mobiliario.glb`. Con una versión procedural de respaldo: `sofa`, `sillon`,
+`silla`, `mesa-centro`, `mesa-auxiliar`, `escritorio`, `estanteria`, `planta`, `lampara-pie`,
+`alfombra`, `cuadro`, `ventana` y `reloj`. Sin respaldo (si el GLB no carga, no se ven): `aparador`,
+`comoda`, `repisa`, `puf`, `espejo`, `perchero`, `mecedora`, `biombo`, `panel`, `corcho`,
+`lampara-colgante` y `decoracion`.
 
-Ejemplo (planta de terceros normalizada a 1,15 m de alto):
+`repisa`, `corcho`, `cuadro`, `ventana` y `reloj` van centrados en la pared. `lampara-colgante` y la
+`planta-colgante` cuelgan: su altura es la del techo. Con una `lampara-colgante` en la escena no se
+dibuja el plafón.
+
+Variantes por tipo (`VARIANTES_POR_TIPO` en `src/schemas/escena.schema.ts`):
+
+| Tipo               | Variantes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `planta`           | `hojas-anchas`, `lengua-de-suegra`, `arbolito`, `monstera`, `ave-del-paraiso`, `cactus`, `planta-colgante`, `ficus-lira`, `palma`, `helecho`                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `lampara-pie`      | `lampara-tripode`, `lampara-arco`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `lampara-colgante` | `campana`, `sputnik` (sin variante: globo de papel)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `alfombra`         | `ondas`, `rayas`, `ajedrez`, `persa`, `redonda`, `manchas`, `rombos`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `cuadro`           | Con colores propios: `cuadro-sol`, `cuadro-arcos`, `cuadro-hojas`, `cuadro-formas`, `cuadro-rama`, `cuadro-paisaje` (apaisado), `cuadro-jarrones`, `cuadro-luna`. Con el `color` de la escena: `cuadro-olas`, `cuadro-piedras`, `cuadro-atomico`, `cuadro-montes` (apaisado)                                                                                                                                                                                                                                                                                                               |
+| `decoracion`       | `libros`, `taza`, `revista`, `lampara-escritorio`, `lampara-hongo`, `tocadiscos`, `vinilos`, `florero`, `ceramica`, `portarretratos`, `suculenta`, `manta` (misma posición que el sofá), `canasta`, `radio`, `globo-terraqueo`, `sol-de-pared` (centrado en la pared), `jarron-piso`, `juego-de-te`, `cesta-de-lana`, `cojines-piso`, `guitarra`, `mesa-ajedrez`, `libros-piso`, `mural-lomas` y `mural-arcos` (pintura de pared, con el origen en el suelo), `banderines` (centrados en la pared), `casilleros`, `estante-cubos`, `puf-pera`, `mochila`, `pizarra` (centrada en la pared) |
+
+`decoracion` siempre necesita una `variante` (o un `modelo`).
+
+Al decorar un consultorio, el objeto debe poder convivir con el motivo de consulta:
+
+| Caso                          | Evitar                                                                                           |
+| ----------------------------- | ------------------------------------------------------------------------------------------------ |
+| E-04 (crisis de pánico)       | Muebles en el centro: todo va contra las paredes y queda libre el espacio alrededor del paciente |
+| E-07 (consumo de alcohol)     | Botellas o lo que se les parezca (`ceramica`, `repisa`, `cuadro-jarrones`)                       |
+| E-09 (autolesiones)           | `espejo`, `cactus` y objetos cortantes                                                           |
+| E-10 (conducta alimentaria)   | `espejo`, comida y vajilla (`juego-de-te`, `ceramica`)                                           |
+| E-11 (violencia en la pareja) | `portarretratos` de familia y muebles que tapen la puerta                                        |
+
+Ejemplo (planta de terceros normalizada a 1,15 m de alto; el archivo debe estar en el bucket):
 
 ```json
 {
@@ -86,27 +117,28 @@ por fotograma con n ≈ 15.
 Los pacientes son los personajes de `public/models/personajes/` (los mismos del laboratorio,
 `/laboratorio/npc`): GLB low poly con el mismo esqueleto y 13 clips (`idle`, `think`, `wave`,
 `yes`, `no`, `sit`…). El catálogo está en `src/lib/npc/catalogo.ts` y cada escena elige uno con
-`npc.personaje`. Se sirven desde `public` (~350 KB cada uno, no pasan por el bucket).
+`npc.personaje`. Se sirven desde `public` (350–550 KB cada uno, no pasan por el bucket).
 
 | Escenario | Paciente          | Personaje | Postura                             |
 | --------- | ----------------- | --------- | ----------------------------------- |
 | E-01      | Marta Lucía, 58   | `rosa`    | sentada en sillón                   |
 | E-02      | Andrés Felipe, 34 | `tomas`   | sentado en sillón                   |
 | E-03      | Laura Sofía, 26   | `lucia`   | sentada en sillón                   |
-| E-04      | Julián David, 24  | `tomas`   | de pie                              |
+| E-04      | Julián David, 24  | `julian`  | de pie                              |
 | E-05      | Carolina, 35      | `marina`  | sentada en sofá                     |
 | E-06      | Santiago, 20      | `leo`     | sentado en silla (piernas dobladas) |
-| E-07      | Hernán, 46        | `tomas`   | sentado en sillón                   |
-| E-08      | Yolanda, 34       | `marina`  | sentada en sofá                     |
-| E-09      | Sara, 15          | `lucia`   | sentada en silla (piernas dobladas) |
-| E-10      | Daniela, 20       | `lucia`   | sentada en sillón                   |
-| E-11      | Paola, 29         | `marina`  | sentada en sillón                   |
+| E-07      | Hernán, 46        | `hernan`  | sentado en sillón                   |
+| E-08      | Yolanda, 34       | `yolanda` | sentada en sofá                     |
+| E-09      | Sara, 15          | `sara`    | sentada en silla (piernas dobladas) |
+| E-10      | Daniela, 20       | `daniela` | sentada en sillón                   |
+| E-11      | Paola, 29         | `paola`   | sentada en sillón                   |
 | E-12      | Gilberto, 74      | `ernesto` | sentado en sillón                   |
 
 **Sentado.** Los clips están hechos de pie, así que la animación va en dos capas
 (`src/lib/npc/postura.ts`): un clip fijo para caderas y piernas sobre el asiento
-(`alturaAsiento`: 0,56 en sillón/sofá, 0,49 en silla; `piernas`: `estiradas` sobre el cojín o
-`dobladas` colgando por el borde) y los clips del torso sin pistas de piernas, con las manos en
+(`alturaAsiento`: 0,48 en sillón/sofá, 0,46 en silla; `piernas`: `estiradas`, con los pies algo
+adelante, o `dobladas` en ángulo recto; con las medidas de cada personaje, los pies quedan planos en
+el suelo) y los clips del torso sin pistas de piernas, con las manos en
 el regazo.
 
 **Lenguaje no verbal** (`src/lib/npc/comportamiento.ts` + `animador-paciente.ts`):
@@ -128,26 +160,28 @@ se muestra como texto: leerla es parte de la práctica. Para revisarlas sin conv
 <http://localhost:3000/dev/escena/e-01?estado=procesando&emocion=abrumado> (también con los
 selectores de la esquina).
 
-**Rostro** (`src/lib/npc/rostro.ts`). Los GLB traen ojos con hueso y una boca fija, sin cejas.
-Sobre ellos se construye, sin tocar el GLB, una cara que cuelga del hueso `head`: cejas, párpados
-(casquetes del color de la piel), una boca que se curva y se abre, brillo en los ojos y el rubor
-de las mejillas. La boca original se esconde en una copia de la geometría. Los gestos siguen las
+**Rostro** (`src/lib/npc/rostro.ts`). Los GLB traen una cara fija. Al montar el personaje se oculta y
+se dibuja encima otra con las mismas piezas facetadas, que cuelga del hueso `head` y se apoya en los
+triángulos de la piel: cejas en cuña, ojos que recorta el párpado, labios de grosor parejo que se
+curvan y se abren, dientes, lágrimas y el rubor de las mejillas. Los gestos siguen las
 unidades de acción de FACS (`POR_EMOCION` en `comportamiento.ts`):
 
-| Emoción   | Rostro                                                                              |
-| --------- | ----------------------------------------------------------------------------------- |
-| Triste    | Extremo interno de las cejas arriba, párpados caídos, comisuras abajo, ojos húmedos |
-| Ansioso   | Cejas levantadas y juntas, ojos muy abiertos, labios estirados                      |
-| Abrumado  | Cejas de preocupación, párpados a media asta, boca entreabierta                     |
-| Molesto   | Ceño (cejas bajas y juntas), mirada dura, labios apretados, mejillas enrojecidas    |
-| Tranquilo | Sonrisa suave, párpados relajados                                                   |
-| Aliviado  | Sonrisa, cejas algo levantadas                                                      |
+| Emoción   | Rostro                                                                                   |
+| --------- | ---------------------------------------------------------------------------------------- |
+| Neutral   | Media sonrisa, cejas relajadas y algo asimétricas, con matices que van y vienen          |
+| Triste    | Extremo interno de las cejas arriba, párpados caídos, comisuras abajo; intensa, lágrimas |
+| Ansioso   | Cejas levantadas y juntas, ojos muy abiertos, labios estirados                           |
+| Abrumado  | Cejas de preocupación, párpados a media asta, boca entreabierta                          |
+| Molesto   | Ceño (cejas bajas y juntas), mirada dura, labios apretados, mejillas enrojecidas         |
+| Tranquilo | Sonrisa suave, párpados relajados                                                        |
+| Aliviado  | Sonrisa, cejas algo levantadas                                                           |
 
 Además: al responder, la boca se abre con la forma de cada vocal siguiendo el mismo plan de
 sílabas de la voz inventada (`formaHabla`); al pensar levanta una ceja y tuerce la boca; los
 ojos se adelantan a la cabeza y hacen microsacadas; mientras escucha levanta las cejas de vez en
 cuando (señal de atención). Si un personaje no tiene la cara esperada, conserva el parpadeo
-anterior (escala de los ojos).
+anterior (escala de los ojos). En calma, la cara nunca se queda fija: cada pocos segundos pasa por
+un matiz distinto (media sonrisa, una ceja, labios apretados; `matices-rostro.ts`).
 
 **Gestos procedurales** (`repertorio-gestos.ts`, `poses-gestos.ts`, `brazos-paciente.ts`,
 `gestos-habla.ts`). Sin clips nuevos: los brazos se mueven con cinemática inversa hacia puntos
@@ -217,38 +251,15 @@ exactamente como la describe su JSON; los cambios tardan unos segundos en asenta
 - Por ahora siempre está activo. Pendiente: que el docente lo configure por sesión ("ambiente
   dinámico", "voz de los pacientes") y, si se prefiere, reemplazar las capas por grabaciones.
 
-## 6. Origen y licencias (revisado el 8 de noviembre de 2026)
+## 6. Origen y licencias (revisado el 1 de enero de 2027)
 
-**Pacientes (`personajes/`):** creados para el proyecto. Los seis GLB se exportaron con el
-`GLTFExporter` de Three.js desde los prototipos hechos con Claude Design (ver
-`src/lib/npc/catalogo.ts`); no son de terceros. Los de `npcs/` son la versión anterior, sin
-esqueleto, y ninguna escena los usa.
+**Pacientes (`personajes/`) y mobiliario (`mobiliario/`):** creados para el proyecto con los scripts
+de `scripts/blender/` (ver [`docs/personajes-3d.md`](personajes-3d.md)). Las 13 animaciones vienen de
+los prototipos hechos con Claude Design. Nada de esto es de terceros.
 
-**Mobiliario (`muebles/`):** de las 99 piezas de la carpeta, las escenas solo cargan **8**; el resto
-del mobiliario se dibuja con código (`muebles-procedurales.tsx`). Las 8 vienen de
-[Poly Pizza](https://poly.pizza). Ningún GLB guarda autor ni licencia en sus metadatos, así que se
-buscaron en Poly Pizza por identificador (cuando el nombre lo trae) o por nombre:
+**Carpetas `muebles/` y `npcs/`:** son versiones anteriores y ninguna escena las usa. Hasta 2026 las
+escenas cargaban 8 piezas de [Poly Pizza](https://poly.pizza) (CC0 y CC BY 3.0, de Quaternius, jeremy,
+J-Toastie, Danni Bittman y Poly by Google). La tabla con cada archivo, autor y licencia está en el
+historial de git de este documento. Si se vuelve a usar alguna, hay que citar su autoría.
 
-| Archivo                      | Página                                                       | Autor          | Licencia  | Certeza                                                       |
-| ---------------------------- | ------------------------------------------------------------ | -------------- | --------- | ------------------------------------------------------------- |
-| `Houseplant-VtJh4Irl4w.glb`  | [poly.pizza/m/VtJh4Irl4w](https://poly.pizza/m/VtJh4Irl4w)   | Quaternius     | CC0       | Alta (identificador en el nombre)                             |
-| `Houseplant-e9oRt-Ct6js.glb` | [poly.pizza/m/e9oRt-Ct6js](https://poly.pizza/m/e9oRt-Ct6js) | jeremy         | CC BY 3.0 | Alta (identificador en el nombre)                             |
-| `Light Desk.glb`             | [poly.pizza/m/uJDWrSJGVH](https://poly.pizza/m/uJDWrSJGVH)   | Quaternius     | CC0       | Media-alta (único con ese nombre; formato FBX)                |
-| `Magazine.glb`               | [poly.pizza/m/OMzty7kxKo](https://poly.pizza/m/OMzty7kxKo)   | J-Toastie      | CC BY 3.0 | Media-alta (único con ese nombre)                             |
-| `Book Stack.glb`             | [poly.pizza/m/1WggoIFq8tx](https://poly.pizza/m/1WggoIFq8tx) | Danni Bittman  | CC BY 3.0 | Media-baja (también hay «Book» de Poly by Google)             |
-| `Mug.glb`                    | varios «Mug» en Poly Pizza                                   | Poly by Google | CC BY 3.0 | Licencia segura (todos los candidatos son CC BY)              |
-| `Coffee cup.glb`             | varios «Coffee cup» en Poly Pizza                            | Poly by Google | CC BY 3.0 | Licencia segura (todos los candidatos son CC BY)              |
-| `Cup.glb`                    | varios «Cup» en Poly Pizza                                   | Poly by Google | CC BY 3.0 | Probable (un candidato de Kenney es CC0; se trata como CC BY) |
-
-Los casos dudosos se atribuyen como CC BY 3.0: atribuir de más un modelo que fuera CC0 no tiene
-costo; omitir una atribución obligatoria, sí. Para confirmarlos habría que descargar los
-candidatos y comparar los nombres de malla y material (`Mug_1`/`Mat`, `Cup_1`/`Mat`,
-`Cube_Cube.022-Mesh`/`Material.005`, `Node-Mesh`/`mat10`).
-
-**Atribución:** CC BY 3.0 exige citar autor, obra y licencia de forma razonable para el medio. Está
-en este archivo (repositorio público) y en el Anexo H del documento de grado. Pendiente: una línea
-de créditos visible en la aplicación (por ejemplo, en `/privacidad` o en el pie), para que la
-atribución también llegue a quien usa la plataforma.
-
-**Al añadir un modelo:** descargar con el identificador de Poly Pizza en el nombre (o anotar la
-URL aquí) y agregar su fila a esta tabla.
+**Al añadir un modelo de terceros:** anotar aquí la URL, la autoría y la licencia.

@@ -13,7 +13,6 @@ import {
   iniciarSesionComoDocente,
   iniciarSesionComoEstudiante,
   MOTIVO_SIN_ESTUDIANTE,
-  respuestaDelChat,
 } from './helpers';
 
 /**
@@ -94,12 +93,16 @@ test.describe('conversación con el paciente virtual (Sprint 3)', () => {
     const conversar = await acercarseAlPaciente(page, sesionId);
     await expect(page.getByText(/Estás frente a Marta/)).toBeVisible();
 
+    // El manual está dentro de «Ajustes y ayuda».
+    await page.getByRole('button', { name: 'Ajustes del consultorio y ayuda' }).click();
     const abrirManual = page.getByRole('button', { name: 'Manual de uso', exact: true });
     await abrirManual.click();
     const manual = page.getByRole('dialog', { name: 'Manual de uso de PsySim' });
     await expect(manual).toBeVisible();
     await manual.getByRole('button', { name: 'Atrás' }).click();
     await expect(abrirManual).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(abrirManual).toBeHidden();
 
     await conversar.click();
     const panel = page.getByRole('region', { name: 'Conversación con Marta Lucía' });
@@ -135,18 +138,13 @@ test.describe('conversación con el paciente virtual (Sprint 3)', () => {
 
     const respuesta = await respuestaChat;
     expect(respuesta.status()).toBe(200);
-    // El texto llega por partes; la respuesta completa y guardada viene en el último evento.
+    // El texto llega por partes. El cliente cierra el flujo al recibir el final, así que el cuerpo
+    // no se puede releer desde aquí: más abajo se compara lo que se ve con lo que quedó guardado.
     expect(respuesta.headers()['content-type']).toContain('text/event-stream');
-    const cuerpo = await respuestaDelChat(respuesta);
-    expect(cuerpo.respuesta_npc.length).toBeGreaterThan(0);
-    expect(cuerpo.tokens_entrada).toBeGreaterThan(0);
 
     // La respuesta se presenta y el paciente vuelve a escuchar.
     await expect(panel.locator('[data-remitente="npc"]')).toHaveCount(1);
     await expect(panel.getByTestId('estado-npc')).toHaveText('Escuchando', { timeout: 15_000 });
-    await expect(panel.locator('[data-remitente="npc"]')).toContainText(
-      cuerpo.respuesta_npc.slice(0, 20)
-    );
     await expect(campo).toBeEnabled();
     await expect(campo).toBeFocused();
 
@@ -162,6 +160,9 @@ test.describe('conversación con el paciente virtual (Sprint 3)', () => {
       'Buenas tardes, Marta.\nSoy estudiante de psicología. ¿Cómo se ha sentido?'
     );
     expect(mensajes?.[1]?.tokens_entrada).toBeGreaterThan(0);
+    const guardada: string = mensajes![1]!.contenido;
+    expect(guardada.length).toBeGreaterThan(0);
+    await expect(panel.locator('[data-remitente="npc"]')).toContainText(guardada.slice(0, 20));
 
     // Al recargar, la conversación se recupera.
     await page.reload();
@@ -259,10 +260,14 @@ test.describe('conversación con el paciente virtual (Sprint 3)', () => {
     const conversacion = docente.getByRole('list', { name: 'Conversación de la práctica' });
     const intento = conversacion.getByText(/reformuló aquí/);
     await expect(intento).toBeVisible();
-    await expect(conversacion.getByText('¿Por qué no lo superó ya?')).toBeHidden();
-    await intento.click();
-    await expect(conversacion.getByText('¿Por qué no lo superó ya?')).toBeVisible();
-    await expect(docente.getByText(/1 · 1 reformulada/)).toBeVisible();
+    const descartada = conversacion.getByText('¿Por qué no lo superó ya?');
+    await expect(descartada).toBeHidden();
+    // El primer clic puede llegar antes de que la página termine de hidratarse.
+    await expect(async () => {
+      if (await descartada.isHidden()) await intento.click();
+      await expect(descartada).toBeVisible({ timeout: 1500 });
+    }).toPass({ timeout: 30_000 });
+    await expect(docente.getByText('+1 reformulada')).toBeVisible();
     await contexto.close();
   });
 

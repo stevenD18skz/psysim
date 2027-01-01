@@ -103,7 +103,7 @@ export function SelectorPlantillaCaso({
       </div>
 
       {hayCatalogo && (
-        <div className="grid gap-3 rounded-xl border bg-card p-3.5 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] sm:items-end">
+        <div className="grid grid-cols-1 gap-3 rounded-xl border bg-card p-3.5 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] sm:items-end">
           <div className="flex flex-col gap-1">
             <label htmlFor={idSelectCaso} className="text-xs font-medium text-muted-foreground">
               Crear caso a partir de
